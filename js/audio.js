@@ -43,6 +43,7 @@
       env.gain.linearRampToValueAtTime(peak, when + 0.006);
       env.gain.setTargetAtTime(peak * 0.12, when + 0.006, 0.7);
       const end = when + Math.max(0.12, dur);
+      this.busyUntil = Math.max(this.busyUntil || 0, end + 0.35);
       env.gain.setTargetAtTime(0, end, 0.07);
       o1.connect(filt);
       o2.connect(g2).connect(filt);

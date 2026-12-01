@@ -386,16 +386,50 @@
   }
 
   /* ---------- tuş girişi ---------- */
-  function onKeyDown(midi, local) {
+  function onKeyDown(midi, local, fromMic) {
     if (local) audio.note(midi, audio.now(), 0.5, 0.9);
     if (!wait) return;
     const g = wait.groups[wait.idx];
-    if (g.notes.some((n) => n.midi === midi)) {
-      wait.ok.add(midi);
+    let hit = g.notes.find((n) => n.midi === midi);
+    // mikrofon oktavı karıştırabilir; akorlarda tek ses duyar: daha hoşgörülü ol
+    if (!hit && fromMic) hit = g.notes.find((n) => (n.midi - midi) % 12 === 0 && Math.abs(n.midi - midi) <= 12);
+    if (hit) {
+      if (fromMic) g.notes.forEach((n) => wait.ok.add(n.midi));
+      wait.ok.add(hit.midi);
       if (g.notes.every((n) => wait.ok.has(n.midi))) advanceWait();
       else showWaitGroup();
     } else {
       keyboard.flash(midi, 'wrong');
+    }
+  }
+
+  /* ---------- mikrofon ---------- */
+  let heardTm = 0;
+  const mic = new NO.Mic(audio, (midi) => {
+    keyboard.flash(midi, 'heardkey');
+    onKeyDown(midi, false, true);
+  }, (midi) => {
+    $('heard').textContent = '♪ ' + NO.midiName(midi, S.nameStyle, score ? score.fifths : 0, true);
+    clearTimeout(heardTm);
+    heardTm = setTimeout(() => ($('heard').textContent = ''), 700);
+  });
+
+  async function toggleMic() {
+    const b = $('btnMic');
+    if (mic.on) {
+      mic.stop();
+      b.classList.remove('on');
+      b.textContent = '🎤 Mikrofonla dinle';
+      return;
+    }
+    try {
+      await mic.start();
+      b.classList.add('on');
+      b.textContent = '🎤 Dinliyorum';
+      if (!S.wait) { S.wait = true; savePrefs(); syncControls(); }
+      toast('Mikrofon açık. Bekleme modunda ▶ Başla’ya bas ve piyanonda çal.');
+    } catch (e) {
+      toast('Mikrofon açılamadı. Tarayıcıda mikrofon izni ver; Claude linkinde değil, uygulamanın kendi sitesinde çalışır.');
     }
   }
 
@@ -603,6 +637,7 @@
   $('btnPlay').onclick = togglePlay;
   $('btnRestart').onclick = restart;
   $('btnMidi').onclick = connectMidi;
+  $('btnMic').onclick = toggleMic;
 
   const toggles = { optWait: 'wait', optOther: 'other', optMetro: 'metro', optNames: 'names', optFingers: 'fingers' };
   for (const id in toggles) {
