@@ -258,7 +258,7 @@
           const label = NO.noteName(n, o.nameStyle);
           if (n.alter) {
             const w = label.length * 6.6 + 8;
-            el('rect', { x: x - w / 2, y: P.nameY + i * 13 - 10, width: w, height: 13, rx: 4, class: 'bkpill' }, grp);
+            el('rect', { x: x - w / 2, y: P.nameY + i * 13 - 10, width: w, height: 13, rx: 4, class: 'bkpill ' + hand }, grp);
           }
           const t = el('text', { x, y: P.nameY + i * 13, class: 'nname ' + hand + (n.alter ? ' bk' : '') }, grp, label);
           const arr = this.noteEls.get(n.id);
