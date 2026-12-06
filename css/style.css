@@ -301,6 +301,9 @@ button.small { min-height: 32px; padding: 0.25em 0.7em; font-size: 0.85rem; }
 }
 .key.heardkey { box-shadow: inset 0 -6px 0 var(--ok); }
 
+.myitem { position: relative; display: flex; }
+.myitem .song { flex: 1; padding-right: 44px; }
+.mydel { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; padding: 0; min-height: 0; }
 .songlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .song { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px; border-radius: 14px; min-height: 0; }
 .song:hover { border-color: var(--accent); background: var(--accent-soft); }

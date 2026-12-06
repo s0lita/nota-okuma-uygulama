@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=13">
+  <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
   <header class="top">
@@ -29,7 +29,7 @@
       <h2>Çalmak istediğin şarkının notasını yükle</h2>
       <p class="muted">Uygulama notayı senin seviyene göre sadeleştirir, her notanın adını ve hangi parmakla basacağını yazar, zor yerleri gösterip nasıl çalışacağını anlatır.</p>
       <label id="drop" class="drop">
-        <input id="file" type="file" accept=".musicxml,.mxl,.xml,.mid,.midi,.kar,.pdf,.mscz">
+        <input id="file" type="file" multiple accept=".musicxml,.mxl,.xml,.mid,.midi,.kar,.pdf,.mscz">
         <span class="drop-icon" aria-hidden="true">⬆</span>
         <strong>Nota dosyasını seç ya da buraya sürükle</strong>
         <span class="muted small">MusicXML (.musicxml, .mxl, .xml) veya MIDI (.mid)</span>
@@ -44,6 +44,12 @@
       <h3>Başlangıç şarkıları</h3>
       <p class="muted small">Dosya gerekmez, dokun ve başla. Kolaydan zora doğru sıralı. Hepsi telifsiz klasik ve geleneksel parçalar.</p>
       <div id="songList" class="songlist"></div>
+    </section>
+
+    <section id="myCard" class="card hidden">
+      <h3>Şarkılarım</h3>
+      <p class="muted small">Senin yüklediğin notalar. Bu tablette saklanır, başka kimse görmez. Başlangıç şarkılarından sonra, kolaydan zora sıralı: numara sırasıyla çalış.</p>
+      <div id="myList" class="songlist"></div>
     </section>
 
     <section class="card">
@@ -221,15 +227,15 @@
     window.addEventListener('unhandledrejection', function (e) { window.__err((e.reason && e.reason.message) || 'bilinmeyen hata'); });
   </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/model.js?v=13"></script>
-  <script src="js/songs.js?v=13"></script>
-  <script src="js/simplify.js?v=13"></script>
-  <script src="js/fingering.js?v=13"></script>
-  <script src="js/analysis.js?v=13"></script>
-  <script src="js/audio.js?v=13"></script>
-  <script src="js/render.js?v=13"></script>
-  <script src="js/keyboard.js?v=13"></script>
-  <script src="js/mic.js?v=13"></script>
-  <script src="js/app.js?v=13"></script>
+  <script src="js/model.js?v=14"></script>
+  <script src="js/songs.js?v=14"></script>
+  <script src="js/simplify.js?v=14"></script>
+  <script src="js/fingering.js?v=14"></script>
+  <script src="js/analysis.js?v=14"></script>
+  <script src="js/audio.js?v=14"></script>
+  <script src="js/render.js?v=14"></script>
+  <script src="js/keyboard.js?v=14"></script>
+  <script src="js/mic.js?v=14"></script>
+  <script src="js/app.js?v=14"></script>
 </body>
 </html>

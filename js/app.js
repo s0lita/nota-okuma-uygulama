@@ -29,7 +29,7 @@
     for (const k of ['wait', 'other', 'metro', 'names', 'fingers', 'unroll']) if (typeof S[k] !== 'boolean') S[k] = D[k];
   })();
 
-  const APP_VERSION = '13';
+  const APP_VERSION = '14';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -79,17 +79,117 @@
     e.classList.toggle('hidden', !msg);
   }
 
-  async function handleFile(file) {
+  async function readScore(file) {
+    const { score: sc } = await NO.loadFile(file);
+    if (!sc.notes.length) throw new Error('Dosyada çalınacak nota bulunamadı.');
+    sc.title = prettyTitle(sc.title || file.name);
+    return sc;
+  }
+
+  function prettyTitle(t) {
+    let x = String(t).replace(/\.(mid|midi|kar|mxl|xml|musicxml)$/i, '').replace(/[_]+/g, ' ').replace(/\s+\d{8,}$/, '').replace(/\s+/g, ' ').trim();
+    return x ? x.charAt(0).toUpperCase() + x.slice(1) : 'Şarkım';
+  }
+
+  async function handleFile(file, noOpen) {
     showError('');
     try {
-      const { score: sc } = await NO.loadFile(file);
-      if (!sc.notes.length) throw new Error('Dosyada çalınacak nota bulunamadı.');
+      const sc = await readScore(file);
       saveLast(file);
-      openScore(sc);
+      await addToLib(file, sc);
+      if (!noOpen) openScore(sc);
+      return true;
     } catch (err) {
       console.error(err);
-      showError(err.message || 'Dosya açılamadı.');
+      showError((file.name ? file.name + ': ' : '') + (err.message || 'Dosya açılamadı.'));
+      return false;
     }
+  }
+
+  async function handleFiles(list) {
+    const files = [...list];
+    if (files.length === 1) return handleFile(files[0]);
+    let ok = 0;
+    for (const f of files) if (await handleFile(f, true)) ok++;
+    if (ok) toast(ok + ' şarkı “Şarkılarım” listesine eklendi, kolaydan zora sıralandı.');
+    $('myCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ---------- Şarkılarım: yüklenen dosyalar bu cihazda saklanır, zorluğa göre sıralanır ---------- */
+  function toB64(buf) {
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return btoa(bin);
+  }
+  function fromB64(b64) {
+    const bin = atob(b64);
+    const arr = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    return arr;
+  }
+
+  // zorluk puanı: orijinal hâlin ortalama zorluğu + kolay hâlin zorluğu + uzunluk
+  function difficultyOf(sc) {
+    const avgAt = (lv) => {
+      const ns = NO.simplify(sc, lv);
+      NO.assignFingers(ns);
+      return { a: NO.analyze(sc, ns, 'solfege'), n: ns.length };
+    };
+    const o = avgAt('original'), e = avgAt('easy');
+    const score = o.a.avg + e.a.avg * 0.5 + Math.min(2, sc.notes.length / 1000);
+    return { score, overall: o.a.overall, easyOverall: e.a.overall, notes: sc.notes.length, measures: sc.measures.length };
+  }
+
+  async function addToLib(file, sc) {
+    try {
+      const buf = new Uint8Array(await file.arrayBuffer());
+      if (buf.length > 2e6) return;
+      const lib = store.get('kn-lib', []);
+      const id = file.name + ':' + buf.length;
+      if (lib.some((x) => x.id === id)) return;
+      const d = difficultyOf(sc);
+      lib.push({ id, name: file.name, title: sc.title, data: toB64(buf), added: Date.now(), ...d });
+      if (!store.set('kn-lib', lib)) toast('Tabletin hafızası dolu, şarkı listeye kaydedilemedi.');
+      renderMyList();
+    } catch (e) { /* liste olmadan da çalışır */ }
+  }
+
+  function renderMyList() {
+    const lib = store.get('kn-lib', []).filter((x) => x && x.data);
+    lib.sort((a, b) => a.score - b.score);
+    const box = $('myList');
+    box.innerHTML = '';
+    $('myCard').classList.toggle('hidden', !lib.length);
+    lib.forEach((it, i) => {
+      const row = document.createElement('div');
+      row.className = 'myitem';
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'song';
+      const lv = it.overall === 'Zor' ? 'l2' : it.overall === 'Orta' ? 'l1' : 'l0';
+      b.innerHTML = '<span class="snum"></span><span class="sbody"><span class="stitle"></span><span class="slevel ' + lv + '"></span><span class="sdesc small"></span></span>';
+      b.querySelector('.snum').textContent = NO.SONGS.length + i + 1;
+      b.querySelector('.stitle').textContent = it.title;
+      b.querySelector('.slevel').textContent = (i === 0 ? 'Önce bunu çal · ' : '') + 'Orijinali: ' + it.overall;
+      b.querySelector('.sdesc').textContent = it.measures + ' ölçü · ' + it.notes + ' nota. Kolay seviyeden başla, sonra Orta ve Orijinal.';
+      b.onclick = async () => {
+        showError('');
+        try { openScore(await readScore(new File([fromB64(it.data)], it.name))); } catch (e) { showError('Bu şarkı açılamadı: ' + (e.message || '')); }
+      };
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'ghost small mydel';
+      del.title = 'Listeden sil';
+      del.setAttribute('aria-label', it.title + ' şarkısını listeden sil');
+      del.textContent = '✕';
+      del.onclick = () => {
+        if (!confirm('“' + it.title + '” listeden silinsin mi?')) return;
+        store.set('kn-lib', store.get('kn-lib', []).filter((x) => x.id !== it.id));
+        renderMyList();
+      };
+      row.append(b, del);
+      box.appendChild(row);
+    });
   }
 
   async function saveLast(file) {
@@ -696,11 +796,11 @@
   }
 
   /* ---------- olaylar ---------- */
-  $('file').addEventListener('change', (e) => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = ''; });
+  $('file').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) handleFiles(fs); });
   const drop = $('drop');
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
-  drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
+  drop.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files); });
   const songList = $('songList');
   NO.SONGS.forEach((song, i) => {
     const b = document.createElement('button');
@@ -714,6 +814,7 @@
     b.onclick = () => openScore(song.make());
     songList.appendChild(b);
   });
+  renderMyList();
   if (store.get('kn-last', null)) $('btnLast').classList.remove('hidden');
   $('btnLast').onclick = loadLast;
   $('btnNew').onclick = () => {
@@ -725,6 +826,7 @@
     document.body.classList.remove('has-dock');
     if (document.body.classList.contains('focus')) setFocus(false);
     if (store.get('kn-last', null)) $('btnLast').classList.remove('hidden');
+    renderMyList();
   };
 
   for (const b of document.querySelectorAll('.tab')) b.onclick = () => switchTab(b.dataset.tab);
