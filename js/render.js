@@ -141,7 +141,32 @@
         const bg = el('rect', { x, y: trebleTop - 14, width: w, height: bassBot - trebleTop + 28, rx: 6, class: 'mbg' + (lv === 2 ? ' hard' : lv === 1 ? ' mid' : '') + (sel ? ' sel' : ''), 'data-m': mi }, gBg);
         bg.addEventListener('click', (ev) => this.onMeasureClick && this.onMeasureClick(mi, ev));
         el('line', { x1: x + w, x2: x + w, y1: trebleTop, y2: bassBot, class: 'bar' }, gStaff);
-        el('text', { x: x + 4, y: 12, class: 'mnum' }, gStaff, m.number);
+        const mk = m.marks || {};
+        const lab = el('text', { x: x + 4, y: 12, class: 'mnum' }, gStaff, m.number);
+        const extra = [];
+        if (mk.ending) extra.push(['ending', mk.ending.replace(/\s+/g, '') + '. son']);
+        if (o.unrolled && m.pass > 1) extra.push(['pass', m.pass + '. kez']);
+        if (mk.segno) extra.push(['rmark', '𝄋 Segno']);
+        if (mk.coda) extra.push(['rmark', '𝄌 Coda']);
+        if (mk.tocoda) extra.push(['rmark', '→ Coda']);
+        if (mk.fine) extra.push(['rmark', 'Fine']);
+        if (mk.dc) extra.push(['rmark', 'D.C.']);
+        if (mk.ds) extra.push(['rmark', 'D.S.']);
+        for (const [cls, t] of extra) el('tspan', { class: cls, dx: 6 }, lab, t);
+        if (mk.ending) el('path', { d: `M${x + 1} ${trebleTop - 2} V 16 H ${x + w - 3}`, class: 'volta' }, gStaff);
+        const repSign = (bx, dir) => {
+          const thick = dir > 0 ? bx + 1 : bx - 4;
+          const thin = dir > 0 ? bx + 7 : bx - 7;
+          const dx = dir > 0 ? bx + 11 : bx - 11;
+          el('rect', { x: thick, y: trebleTop, width: 3, height: bassBot - trebleTop, class: 'rbar' }, gStaff);
+          el('line', { x1: thin, x2: thin, y1: trebleTop, y2: bassBot, class: 'bar' }, gStaff);
+          for (const top of [trebleTop, bassTop]) {
+            el('circle', { cx: dx, cy: top + 1.5 * G, r: 2, class: 'rdot' }, gStaff);
+            el('circle', { cx: dx, cy: top + 2.5 * G, r: 2, class: 'rdot' }, gStaff);
+          }
+        };
+        if (mk.fwd) repSign(x, 1);
+        if (mk.bwd) repSign(x + w, -1);
         if (lv === 2) {
           const b = el('g', { class: 'badge', transform: `translate(${x + w - 12},8)` }, gStaff);
           el('circle', { r: 7 }, b);

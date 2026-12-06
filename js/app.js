@@ -13,11 +13,11 @@
 
   const S = Object.assign({
     level: 'easy', hand: 'both', tempoPct: 70, wait: false, other: true, metro: false,
-    names: true, fingers: true, nameStyle: 'solfege',
+    names: true, fingers: true, nameStyle: 'solfege', unroll: true,
   }, store.get('kn-prefs', {}));
   S.selection = null;
 
-  let score = null, notes = [], analysis = null, maxDur = 4;
+  let base = null, score = null, notes = [], analysis = null, maxDur = 4;
   let resumeBeat = 0, lastBeat = 0, raf = 0;
   let wait = null;
   let octaveShift = 0;
@@ -81,7 +81,8 @@
 
   function openScore(sc) {
     stopAll();
-    score = sc;
+    base = sc;
+    score = pickView();
     S.selection = null;
     resumeBeat = 0;
     $('welcome').classList.add('hidden');
@@ -92,6 +93,10 @@
     switchTab('score');
     recompute();
     window.scrollTo(0, 0);
+  }
+
+  function pickView() {
+    return base.hasRepeats && !S.unroll ? base.written : base;
   }
 
   /* ---------- hesapla ve çiz ---------- */
@@ -111,7 +116,7 @@
 
   function draw() {
     renderer.render(score, notes, analysis, {
-      nameStyle: S.nameStyle, showNames: S.names, showFingers: S.fingers, hand: S.hand, selection: S.selection,
+      nameStyle: S.nameStyle, showNames: S.names, showFingers: S.fingers, hand: S.hand, selection: S.selection, unrolled: score === base && !!base.hasRepeats,
     });
     syncControls();
     renderMeasureInfo();
@@ -126,6 +131,7 @@
       'Tempo ' + bpm,
       NO.keyDescription(score.fifths),
       'Zorluk: ' + analysis.overall,
+      base.hasRepeats ? (S.unroll ? 'Tekrarlar açık: ' + base.measures.length + ' ölçü çalınır (yazılı ' + base.written.measures.length + ')' : 'Tekrarlar kapalı: yazıldığı gibi') : 'Tekrar işareti yok',
       'Nota sayısı: ' + score.notes.length + ' → ' + notes.length + ' (' + NO.LEVELS[S.level].label + ')',
     ].join(' · ');
   }
@@ -143,6 +149,8 @@
     $('optMetro').checked = S.metro;
     $('optNames').checked = S.names;
     $('optFingers').checked = S.fingers;
+    $('optUnroll').checked = S.unroll;
+    $('chipUnroll').classList.toggle('hidden', !(base && base.hasRepeats));
     $('optNameStyle').value = S.nameStyle;
     const playing = player.playing || !!wait;
     $('btnPlay').textContent = playing ? '■ Durdur' : S.wait ? '▶ Başla' : '▶ Çal';
@@ -552,6 +560,14 @@
       if (x.blacks.length) h += ' Sık kullanılan siyah tuşlar: ' + x.blacks.join(', ') + '.';
       h += '</li>';
     }
+    if (base.hasRepeats) {
+      const o = base.order, parts = [];
+      let a = 0;
+      for (let k = 1; k <= o.length; k++) {
+        if (k === o.length || +o[k] !== +o[k - 1] + 1) { parts.push(o[a] === o[k - 1] ? o[a] : o[a] + '–' + o[k - 1]); a = k; }
+      }
+      h += '<li><b>Tekrarlar (çalma sırası):</b> ölçü ' + esc(parts.join(' → ')) + '. “Tekrarları aç” seçiliyken nota bu sırayla, tekrarlar yazılmış hâlde gösterilir; ikinci kez çalınan ölçülerde “2. kez” yazar.</li>';
+    }
     h += '<li><b>Önerilen başlangıç hızı:</b> %' + (analysis.overall === 'Zor' ? 50 : analysis.overall === 'Orta' ? 60 : 70) + '. Rahatladıkça artır.</li>';
     h += '</ul>';
     $('songTips').innerHTML = h;
@@ -649,6 +665,15 @@
       else syncControls();
     });
   }
+  $('optUnroll').addEventListener('change', (e) => {
+    S.unroll = e.target.checked;
+    savePrefs();
+    score = pickView();
+    S.selection = null;
+    resumeBeat = 0;
+    recompute();
+    toast(S.unroll ? 'Tekrarlar açıldı: nota çalma sırasıyla gösteriliyor.' : 'Nota yazıldığı gibi gösteriliyor (tekrarsız çalar).');
+  });
   $('optNameStyle').addEventListener('change', (e) => {
     S.nameStyle = e.target.value;
     savePrefs();

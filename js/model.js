@@ -132,6 +132,8 @@
     const used = piano.length ? [piano[0]] : parts;
 
     const measures = [];
+    const marks = [];
+    const endingState = { cur: null };
     const raw = [];
     let tempo = null, fifths = null;
 
@@ -203,7 +205,7 @@
               const ties = kids(c, 'tie').map((t) => t.getAttribute('type'));
               raw.push({
                 group: pIdx + ':' + staff, part: pIdx, staff, step, alter, octave,
-                midi: stepToMidi(step, alter, octave), start: mStart + start, dur: d,
+                midi: stepToMidi(step, alter, octave), start: mStart + start, dur: d, mi, off: start,
                 tieStart: ties.includes('start'), tieStop: ties.includes('stop'),
               });
               break;
@@ -216,6 +218,7 @@
           if (m.getAttribute('implicit') === 'yes' && maxPos > 0 && maxPos < tsLen) len = maxPos;
           if (maxPos > len + 1e-6) len = maxPos;
           measures.push({ index: mi, number: m.getAttribute('number') || String(mi + 1), start: mStart, length: len, beats, beatType });
+          marks.push(measureMarks(m, endingState));
         } else if (measures[mi]) {
           len = measures[mi].length;
         }
@@ -223,7 +226,40 @@
       });
     });
 
-    // bağları (tie) birleştir
+    const byM = {};
+    for (const r of raw) (byM[r.mi] = byM[r.mi] || []).push(r);
+    const direct = (n) => (used.length === 1 && used[0].staves >= 2 ? (n.staff === 1 ? 'R' : 'L') : null);
+    const base = { title: title || stripExt(fileName) || 'Adsız şarkı', tempo: tempo || 100, fifths: fifths || 0, source: 'MusicXML' };
+    const build = (order) => {
+      const ms = [];
+      const seen = {};
+      let t = 0;
+      for (const wi of order) {
+        const w = measures[wi];
+        seen[wi] = (seen[wi] || 0) + 1;
+        ms.push(Object.assign({}, w, { index: ms.length, start: t, written: wi, pass: seen[wi], marks: marks[wi] }));
+        t += w.length;
+      }
+      const list = [];
+      for (const m of ms) for (const r of byM[m.written] || []) list.push(Object.assign({}, r, { start: m.start + r.off }));
+      const notes = mergeTies(list);
+      assignHands(notes, direct);
+      return finalize(Object.assign({}, base, { notes, measures: ms }));
+    };
+
+    const identity = measures.map((m, i) => i);
+    const order = expandRepeats(marks);
+    const hasRepeats = order.length !== identity.length || order.some((x, k) => x !== k);
+    const score = build(hasRepeats ? order : identity);
+    if (hasRepeats) {
+      score.written = build(identity);
+      score.hasRepeats = true;
+      score.order = order.map((i) => measures[i].number);
+    }
+    return score;
+  }
+
+  function mergeTies(raw) {
     raw.sort((a, b) => a.start - b.start);
     const open = {};
     const notes = [];
@@ -239,13 +275,91 @@
       notes.push(n);
       if (r.tieStart) open[key] = n; else delete open[key];
     }
+    return notes;
+  }
 
-    assignHands(notes, (n) => (used.length === 1 && used[0].staves >= 2 ? (n.staff === 1 ? 'R' : 'L') : null));
+  /* Bir ölçüdeki tekrar işaretleri: |: :|, 1. / 2. son, D.C., D.S., Fine, Segno, Coda */
+  function measureMarks(m, st) {
+    const mk = { fwd: false, bwd: false, times: 2, ending: null, segno: false, coda: false, tocoda: false, fine: false, dc: false, ds: false, text: [] };
+    let stopAfter = false;
+    for (const b of kids(m, 'barline')) {
+      const rep = kid(b, 'repeat');
+      if (rep) {
+        if (rep.getAttribute('direction') === 'forward') mk.fwd = true;
+        if (rep.getAttribute('direction') === 'backward') { mk.bwd = true; mk.times = parseInt(rep.getAttribute('times'), 10) || 2; }
+      }
+      const e = kid(b, 'ending');
+      if (e) {
+        const type = e.getAttribute('type');
+        if (type === 'start') st.cur = (e.getAttribute('number') || '1').trim();
+        if (type === 'stop' || type === 'discontinue') stopAfter = true;
+        if (!st.cur && (type === 'stop' || type === 'discontinue')) mk.ending = (e.getAttribute('number') || '1').trim();
+      }
+    }
+    if (st.cur) mk.ending = st.cur;
+    if (stopAfter) st.cur = null;
+    const sounds = Array.from(m.getElementsByTagName('sound'));
+    for (const s of sounds) {
+      if (s.getAttribute('dacapo') === 'yes') mk.dc = true;
+      if (s.getAttribute('dalsegno')) mk.ds = true;
+      if (s.getAttribute('segno')) mk.segno = true;
+      if (s.getAttribute('tocoda')) mk.tocoda = true;
+      if (s.getAttribute('coda')) mk.coda = true;
+      if (s.getAttribute('fine')) mk.fine = true;
+    }
+    if (m.getElementsByTagName('segno').length) mk.segno = true;
+    for (const w of m.getElementsByTagName('words')) {
+      const t = w.textContent.trim();
+      if (!t || t.length > 40) continue;
+      if (/^d\.?\s*c\.?/i.test(t) || /da capo/i.test(t)) { mk.dc = true; mk.text.push(t); }
+      else if (/^d\.?\s*s\.?/i.test(t) || /dal segno/i.test(t)) { mk.ds = true; mk.text.push(t); }
+      else if (/^fine$/i.test(t)) { mk.fine = true; }
+      else if (/to coda/i.test(t)) { mk.tocoda = true; }
+      else if (/^coda$/i.test(t)) { mk.coda = true; }
+    }
+    if (!mk.tocoda && !mk.coda && m.getElementsByTagName('coda').length) mk.coda = true;
+    return mk;
+  }
 
-    return finalize({
-      title: title || stripExt(fileName) || 'Adsız şarkı',
-      notes, measures, tempo: tempo || 100, fifths: fifths || 0, source: 'MusicXML',
-    });
+  /* Çalma sırası: tekrarları, 1./2. sonları, D.C./D.S. al Fine/Coda'yı açar. */
+  function expandRepeats(marks) {
+    const n = marks.length;
+    const nums = marks.map((m) => (m.ending ? m.ending.split(/[^0-9]+/).map((x) => parseInt(x, 10)).filter((x) => x > 0) : null));
+    const isLast = new Array(n).fill(false);
+    for (let i = 0; i < n;) {
+      if (!nums[i] || !nums[i].length) { i++; continue; }
+      let j = i;
+      while (j < n && nums[j] && nums[j].length) j++;
+      const mx = Math.max(...[].concat(...nums.slice(i, j)));
+      for (let k = i; k < j; k++) isLast[k] = nums[k].includes(mx);
+      i = j;
+    }
+    const segno = marks.findIndex((m) => m.segno);
+    const coda = marks.findIndex((m) => m.coda);
+    const order = [];
+    const cnt = {};
+    let i = 0, start = 0, pass = 1, jumped = false, codaDone = false, guard = 0;
+    while (i < n && guard++ < 4000) {
+      const m = marks[i];
+      if (m.fwd && i !== start && !jumped) { start = i; pass = 1; }
+      if (nums[i] && nums[i].length) {
+        const ok = jumped ? isLast[i] : nums[i].includes(pass);
+        if (!ok) { i++; continue; }
+      }
+      order.push(i);
+      if (jumped && m.fine) break;
+      if (m.bwd && !jumped) {
+        const c = cnt[i] || 1;
+        if (c < m.times) { cnt[i] = c + 1; pass++; i = start; continue; }
+        start = i + 1;
+        if (!nums[i]) pass = 1;
+      }
+      if (!jumped && (m.dc || m.ds)) { jumped = true; i = m.ds && segno >= 0 ? segno : 0; continue; }
+      if (jumped && m.tocoda && coda > i && !codaDone) { codaDone = true; i = coda; continue; }
+      i++;
+      if (i < n && nums[i - 1] && !nums[i] && !jumped) { pass = 1; start = i; }
+    }
+    return order.length ? order : marks.map((_, k) => k);
   }
 
   function assignHands(notes, direct) {

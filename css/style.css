@@ -179,6 +179,11 @@ button.small { min-height: 32px; padding: 0.25em 0.7em; font-size: 0.85rem; }
 .clef { font-family: "Noto Music", serif; font-size: 40px; fill: var(--staff); }
 .clef.bass { font-size: 34px; }
 .mnum { font-size: 11px; fill: var(--muted); font-weight: 700; }
+.mnum .ending { fill: var(--ink); font-weight: 800; }
+.mnum .pass { fill: var(--accent); font-weight: 800; }
+.mnum .rmark { fill: var(--hard-ink); font-weight: 800; font-family: "Noto Music", "Nunito", sans-serif; }
+.volta { fill: none; stroke: var(--ink); stroke-width: 1.2; }
+.rbar, .rdot { fill: var(--staff); }
 .mbg { fill: transparent; cursor: pointer; }
 .mbg:hover { fill: var(--accent-soft); opacity: 0.6; }
 .mbg.mid { fill: var(--mid); }
