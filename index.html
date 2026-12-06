@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=14">
+  <link rel="stylesheet" href="css/style.css?v=15">
 </head>
 <body>
   <header class="top">
@@ -46,10 +46,11 @@
       <div id="songList" class="songlist"></div>
     </section>
 
-    <section id="myCard" class="card hidden">
+    <section id="myCard" class="card">
       <h3>Şarkılarım</h3>
       <p class="muted small">Senin yüklediğin notalar. Bu tablette saklanır, başka kimse görmez. Başlangıç şarkılarından sonra, kolaydan zora sıralı: numara sırasıyla çalış.</p>
       <div id="myList" class="songlist"></div>
+      <div class="row-btns"><button id="btnAddMine" class="secondary" type="button">+ Şarkı ekle</button></div>
     </section>
 
     <section class="card">
@@ -227,15 +228,15 @@
     window.addEventListener('unhandledrejection', function (e) { window.__err((e.reason && e.reason.message) || 'bilinmeyen hata'); });
   </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/model.js?v=14"></script>
-  <script src="js/songs.js?v=14"></script>
-  <script src="js/simplify.js?v=14"></script>
-  <script src="js/fingering.js?v=14"></script>
-  <script src="js/analysis.js?v=14"></script>
-  <script src="js/audio.js?v=14"></script>
-  <script src="js/render.js?v=14"></script>
-  <script src="js/keyboard.js?v=14"></script>
-  <script src="js/mic.js?v=14"></script>
-  <script src="js/app.js?v=14"></script>
+  <script src="js/model.js?v=15"></script>
+  <script src="js/songs.js?v=15"></script>
+  <script src="js/simplify.js?v=15"></script>
+  <script src="js/fingering.js?v=15"></script>
+  <script src="js/analysis.js?v=15"></script>
+  <script src="js/audio.js?v=15"></script>
+  <script src="js/render.js?v=15"></script>
+  <script src="js/keyboard.js?v=15"></script>
+  <script src="js/mic.js?v=15"></script>
+  <script src="js/app.js?v=15"></script>
 </body>
 </html>

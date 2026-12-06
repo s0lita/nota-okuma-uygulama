@@ -29,7 +29,7 @@
     for (const k of ['wait', 'other', 'metro', 'names', 'fingers', 'unroll']) if (typeof S[k] !== 'boolean') S[k] = D[k];
   })();
 
-  const APP_VERSION = '14';
+  const APP_VERSION = '15';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -96,7 +96,7 @@
     try {
       const sc = await readScore(file);
       saveLast(file);
-      await addToLib(file, sc);
+      await addToLib(file, sc, noOpen);
       if (!noOpen) openScore(sc);
       return true;
     } catch (err) {
@@ -106,12 +106,14 @@
     }
   }
 
-  async function handleFiles(list) {
+  async function handleFiles(list, addOnly) {
     const files = [...list];
-    if (files.length === 1) return handleFile(files[0]);
-    let ok = 0;
-    for (const f of files) if (await handleFile(f, true)) ok++;
-    if (ok) toast(ok + ' şarkı “Şarkılarım” listesine eklendi, kolaydan zora sıralandı.');
+    if (files.length === 1 && !addOnly) return handleFile(files[0]);
+    const before = store.get('kn-lib', []).length;
+    for (const f of files) await handleFile(f, true);
+    const n = store.get('kn-lib', []).length;
+    const ok = n - before;
+    if (ok > 0) toast((ok === 1 ? '“' + prettyTitle(files[0].name) + '” eklendi.' : ok + ' şarkı eklendi.') + ' Şarkılarım listesinde şimdi ' + n + ' şarkı var.');
     $('myCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
@@ -140,16 +142,17 @@
     return { score, overall: o.a.overall, easyOverall: e.a.overall, notes: sc.notes.length, measures: sc.measures.length };
   }
 
-  async function addToLib(file, sc) {
+  async function addToLib(file, sc, noToast) {
     try {
       const buf = new Uint8Array(await file.arrayBuffer());
       if (buf.length > 2e6) return;
       const lib = store.get('kn-lib', []);
       const id = file.name + ':' + buf.length;
-      if (lib.some((x) => x.id === id)) return;
+      if (lib.some((x) => x.id === id)) { if (noToast) toast('“' + sc.title + '” zaten listede.'); return; }
       const d = difficultyOf(sc);
       lib.push({ id, name: file.name, title: sc.title, data: toB64(buf), added: Date.now(), ...d });
       if (!store.set('kn-lib', lib)) toast('Tabletin hafızası dolu, şarkı listeye kaydedilemedi.');
+      else if (!noToast) setTimeout(() => { if (!$('app').classList.contains('hidden')) toast('Şarkılarım listesine eklendi. Listede ' + lib.length + ' şarkı var.'); }, 2700);
       renderMyList();
     } catch (e) { /* liste olmadan da çalışır */ }
   }
@@ -159,7 +162,7 @@
     lib.sort((a, b) => a.score - b.score);
     const box = $('myList');
     box.innerHTML = '';
-    $('myCard').classList.toggle('hidden', !lib.length);
+    if (!lib.length) box.innerHTML = '<p class="muted small">Henüz şarkı yok. “+ Şarkı ekle”ye bas ve MIDI ya da MusicXML dosyanı seç. Birden fazla dosyayı tek tek ekleyebilirsin.</p>';
     lib.forEach((it, i) => {
       const row = document.createElement('div');
       row.className = 'myitem';
@@ -796,7 +799,16 @@
   }
 
   /* ---------- olaylar ---------- */
-  $('file').addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) handleFiles(fs); });
+  let addOnly = false;
+  $('file').addEventListener('change', (e) => {
+    const fs = [...e.target.files];
+    e.target.value = '';
+    const only = addOnly;
+    addOnly = false;
+    if (fs.length) handleFiles(fs, only);
+  });
+  $('btnAddMine').onclick = () => { addOnly = true; $('file').click(); };
+  window.addEventListener('focus', () => setTimeout(() => { addOnly = false; }, 1500));
   const drop = $('drop');
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
