@@ -90,7 +90,7 @@
     const trans = (A, B, gap) => {
       let best = Infinity;
       for (const [pa, fa] of A.pairs) for (const [pb, fb] of B.pairs) best = Math.min(best, pairCost(fa, pa, fb, pb, hand));
-      return gap >= 1 ? best * 0.35 : best;
+      return gap >= 1 ? best * 0.35 : gap >= 0.24 ? best * 0.5 : best;
     };
     // Viterbi
     const cost = [opts[0].map((o) => o.cost)];

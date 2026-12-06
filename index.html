@@ -35,9 +35,14 @@
       </label>
       <div id="loadError" class="error hidden" role="alert"></div>
       <div class="row-btns">
-        <button id="btnDemo" class="secondary" type="button">Önce demo şarkıyla dene</button>
         <button id="btnLast" class="secondary hidden" type="button">Son açtığım notayı aç</button>
       </div>
+    </section>
+
+    <section class="card">
+      <h3>Başlangıç şarkıları</h3>
+      <p class="muted small">Dosya gerekmez, dokun ve başla. Kolaydan zora doğru sıralı. Hepsi telifsiz klasik ve geleneksel parçalar.</p>
+      <div id="songList" class="songlist"></div>
     </section>
 
     <section class="card">
@@ -197,6 +202,7 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <script src="js/model.js"></script>
+  <script src="js/songs.js"></script>
   <script src="js/simplify.js"></script>
   <script src="js/fingering.js"></script>
   <script src="js/analysis.js"></script>

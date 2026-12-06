@@ -34,7 +34,9 @@ musescore.com'da şarkıyı ara → İndir → **MusicXML** ya da **MIDI** seç.
 
 | Dosya | Görev |
 |---|---|
-| `js/model.js` | MusicXML / MXL / MIDI okuyucular, demo şarkı |
+| `js/model.js` | MusicXML / MXL / MIDI okuyucular, tekrar işaretleri |
+| `js/songs.js` | Telifsiz başlangıç şarkıları |
+| `js/mic.js` | Mikrofonla nota tanıma |
 | `js/simplify.js` | Sadeleştirme seviyeleri |
 | `js/fingering.js` | Parmak numarası önerisi |
 | `js/analysis.js` | Zorluk analizi, ipuçları, çalışma planı |

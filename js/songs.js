@@ -1,0 +1,142 @@
+/* Başlangıç şarkıları (hepsi telifsiz / kamu malı, uygulama için basit düzenlemeler) */
+(function (NO) {
+  'use strict';
+
+  function pitch(name) {
+    const m = /^([A-G])([#b]?)(\d)$/.exec(name);
+    if (!m) throw new Error('Hatalı nota: ' + name);
+    const alter = m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0;
+    return { step: m[1], alter, octave: +m[3], midi: NO.stepToMidi(m[1], alter, +m[3]) };
+  }
+
+  /* Her ölçü bir metin: "E4:1 D#5:0.5 C4+E4:2 r:1" (süre = vuruş, dörtlük = 1) */
+  function build(def) {
+    const beats = def.beats || 4, beatType = def.beatType || 4;
+    const len = (beats * 4) / beatType;
+    const count = Math.max(def.R.length, def.L.length);
+    const measures = [];
+    let t = 0;
+    for (let i = 0; i < count; i++) {
+      const l = i === 0 && def.pickup ? def.pickup : len;
+      const num = def.pickup ? String(i) : String(i + 1);
+      measures.push({ index: i, number: num, start: t, length: l, beats, beatType });
+      t += l;
+    }
+    const notes = [];
+    for (const [hand, bars] of [['R', def.R], ['L', def.L]]) {
+      bars.forEach((bar, i) => {
+        let pos = measures[i].start;
+        for (const tok of bar.trim().split(/\s+/)) {
+          if (!tok) continue;
+          const [names, d] = tok.split(':');
+          const dur = parseFloat(d);
+          if (names !== 'r') for (const nm of names.split('+')) notes.push(Object.assign(pitch(nm), { start: pos, dur, hand }));
+          pos += dur;
+        }
+      });
+    }
+    return NO.finalize({ title: def.title, notes, measures, tempo: def.tempo, fifths: def.fifths || 0, source: 'Başlangıç şarkısı' });
+  }
+
+  NO.SONGS = [
+    {
+      id: 'twinkle', title: 'Küçük Yıldız (Twinkle Twinkle)', level: 'Çok kolay',
+      desc: 'İki el de hiç yer değiştirmez: sağ el Do–La, sol el Do–Sol arasında. İlk şarkı için ideal.',
+      make: () => build({
+        title: 'Küçük Yıldız (Twinkle Twinkle)', tempo: 90,
+        R: [
+          'C4:1 C4:1 G4:1 G4:1', 'A4:1 A4:1 G4:2', 'F4:1 F4:1 E4:1 E4:1', 'D4:1 D4:1 C4:2',
+          'G4:1 G4:1 F4:1 F4:1', 'E4:1 E4:1 D4:2', 'G4:1 G4:1 F4:1 F4:1', 'E4:1 E4:1 D4:2',
+          'C4:1 C4:1 G4:1 G4:1', 'A4:1 A4:1 G4:2', 'F4:1 F4:1 E4:1 E4:1', 'D4:1 D4:1 C4:2',
+        ],
+        L: [
+          'C3:4', 'F3:2 C3:2', 'F3:2 C3:2', 'G3:2 C3:2',
+          'C3:2 F3:2', 'C3:2 G3:2', 'C3:2 F3:2', 'C3:2 G3:2',
+          'C3:4', 'F3:2 C3:2', 'F3:2 C3:2', 'G3:2 C3:2',
+        ],
+      }),
+    },
+    {
+      id: 'mary', title: 'Mary’nin Kuzusu', level: 'Çok kolay',
+      desc: 'Sağ el sadece 3 parmakla başlar (Do Re Mi). Sol el iki notayla eşlik eder.',
+      make: () => build({
+        title: 'Mary’nin Kuzusu', tempo: 100,
+        R: [
+          'E4:1 D4:1 C4:1 D4:1', 'E4:1 E4:1 E4:2', 'D4:1 D4:1 D4:2', 'E4:1 G4:1 G4:2',
+          'E4:1 D4:1 C4:1 D4:1', 'E4:1 E4:1 E4:1 E4:1', 'D4:1 D4:1 E4:1 D4:1', 'C4:4',
+        ],
+        L: ['C3:4', 'C3:4', 'G3:4', 'C3:4', 'C3:4', 'C3:4', 'G3:4', 'C3:4'],
+      }),
+    },
+    {
+      id: 'jingle', title: 'Jingle Bells (nakarat)', level: 'Kolay',
+      desc: 'Sağ el beş parmak pozisyonunda kalır (Do–Sol). Aynı notayı tekrar tekrar basmayı öğretir.',
+      make: () => build({
+        title: 'Jingle Bells (nakarat)', tempo: 110,
+        R: [
+          'E4:1 E4:1 E4:2', 'E4:1 E4:1 E4:2', 'E4:1 G4:1 C4:1 D4:1', 'E4:4',
+          'F4:1 F4:1 F4:1 F4:1', 'F4:1 E4:1 E4:1 E4:1', 'E4:1 D4:1 D4:1 E4:1', 'D4:2 G4:2',
+          'E4:1 E4:1 E4:2', 'E4:1 E4:1 E4:2', 'E4:1 G4:1 C4:1 D4:1', 'E4:4',
+          'F4:1 F4:1 F4:1 F4:1', 'F4:1 E4:1 E4:1 E4:1', 'G4:1 G4:1 F4:1 D4:1', 'C4:4',
+        ],
+        L: [
+          'C3:4', 'C3:4', 'C3:4', 'C3:4', 'F3:4', 'C3:4', 'G3:4', 'G3:4',
+          'C3:4', 'C3:4', 'C3:4', 'C3:4', 'F3:4', 'C3:4', 'G3:4', 'C3:4',
+        ],
+      }),
+    },
+    {
+      id: 'ode', title: 'Neşeye Övgü (Beethoven)', level: 'Kolay',
+      desc: 'Orijinal seviyede sol el sekizlik akor çalar; Kolay seviyede sadeleşir. Sadeleştirmeyi görmek için güzel bir örnek.',
+      make: () => NO.demoScore(),
+    },
+    {
+      id: 'canon', title: 'Kanon (Pachelbel)', level: 'Kolay–Orta',
+      desc: 'Uzun ve yavaş notalar. Re majör: Fa♯ ve Do♯ siyah tuşlarına alışırsın. Sol el bas notaları aşağı iner.',
+      make: () => build({
+        title: 'Kanon (Pachelbel)', tempo: 70, fifths: 2,
+        R: [
+          'F#5:2 E5:2', 'D5:2 C#5:2', 'B4:2 A4:2', 'B4:2 C#5:2',
+          'D5:2 C#5:2', 'B4:2 A4:2', 'G4:2 F#4:2', 'G4:2 E4:2',
+          'F#4:1 A4:1 D5:1 C#5:1', 'B4:1 D5:1 A4:1 C#5:1', 'B4:1 G4:1 A4:1 F#4:1', 'G4:1 B4:1 A4:2',
+        ],
+        L: [
+          'D3:2 A2:2', 'B2:2 F#2:2', 'G2:2 D3:2', 'G2:2 A2:2',
+          'D3:2 A2:2', 'B2:2 F#2:2', 'G2:2 D3:2', 'G2:2 A2:2',
+          'D3:2 A2:2', 'B2:2 F#2:2', 'G2:2 D3:2', 'G2:2 A2:2',
+        ],
+      }),
+    },
+    {
+      id: 'elise', title: 'Für Elise (giriş)', level: 'Orta',
+      desc: 'Ünlü giriş bölümü. Hızlı onaltılıklar ve iki el arasında nota paylaşımı var; Kolay seviyeden başla.',
+      make: () => build({
+        title: 'Für Elise (giriş)', tempo: 60, beats: 3, beatType: 8, pickup: 0.5,
+        R: [
+          'E5:0.25 D#5:0.25',
+          'E5:0.25 D#5:0.25 E5:0.25 B4:0.25 D5:0.25 C5:0.25',
+          'A4:0.5 r:0.25 C4:0.25 E4:0.25 A4:0.25',
+          'B4:0.5 r:0.25 E4:0.25 G#4:0.25 B4:0.25',
+          'C5:0.5 r:0.25 E4:0.25 E5:0.25 D#5:0.25',
+          'E5:0.25 D#5:0.25 E5:0.25 B4:0.25 D5:0.25 C5:0.25',
+          'A4:0.5 r:0.25 C4:0.25 E4:0.25 A4:0.25',
+          'B4:0.5 r:0.25 E4:0.25 C5:0.25 B4:0.25',
+          'A4:1.5',
+        ],
+        L: [
+          'r:0.5',
+          'r:1.5',
+          'A2:0.25 E3:0.25 A3:0.25 r:0.75',
+          'E2:0.25 E3:0.25 G#3:0.25 r:0.75',
+          'A2:0.25 E3:0.25 A3:0.25 r:0.75',
+          'r:1.5',
+          'A2:0.25 E3:0.25 A3:0.25 r:0.75',
+          'E2:0.25 E3:0.25 G#3:0.25 r:0.75',
+          'A2:0.25 E3:0.25 A3:0.25 r:0.75',
+        ],
+      }),
+    },
+  ];
+
+  NO.buildSong = build;
+})(window.NO = window.NO || {});

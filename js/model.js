@@ -521,7 +521,7 @@
     bass.forEach((bar, i) => add('L', bar.map((n) => [n, 0.5]), i * 4));
     const measures = [];
     for (let i = 0; i < 8; i++) measures.push({ index: i, number: String(i + 1), start: i * 4, length: 4, beats: 4, beatType: 4 });
-    return finalize({ title: 'Neşeye Övgü (Beethoven) – Demo', notes, measures, tempo: 100, fifths: 0, source: 'Demo' });
+    return finalize({ title: 'Neşeye Övgü (Beethoven)', notes, measures, tempo: 100, fifths: 0, source: 'Demo' });
   }
 
   async function loadFile(file) {

@@ -613,7 +613,19 @@
   ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
   ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', (e) => { const f = e.dataTransfer.files[0]; if (f) handleFile(f); });
-  $('btnDemo').onclick = () => openScore(NO.demoScore());
+  const songList = $('songList');
+  NO.SONGS.forEach((song, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'song';
+    const lv = song.level.startsWith('Çok') ? 'l0' : song.level === 'Orta' ? 'l2' : 'l1';
+    b.innerHTML = '<span class="snum">' + (i + 1) + '</span><span class="sbody"><span class="stitle"></span><span class="slevel ' + lv + '"></span><span class="sdesc small"></span></span>';
+    b.querySelector('.stitle').textContent = song.title;
+    b.querySelector('.slevel').textContent = song.level;
+    b.querySelector('.sdesc').textContent = song.desc;
+    b.onclick = () => openScore(song.make());
+    songList.appendChild(b);
+  });
   if (store.get('kn-last', null)) $('btnLast').classList.remove('hidden');
   $('btnLast').onclick = loadLast;
   $('btnNew').onclick = () => {

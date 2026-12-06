@@ -300,3 +300,15 @@ button.small { min-height: 32px; padding: 0.25em 0.7em; font-size: 0.85rem; }
   .toast { bottom: 180px; }
 }
 .key.heardkey { box-shadow: inset 0 -6px 0 var(--ok); }
+
+.songlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.song { display: flex; gap: 12px; align-items: flex-start; text-align: left; padding: 12px; border-radius: 14px; min-height: 0; }
+.song:hover { border-color: var(--accent); background: var(--accent-soft); }
+.snum { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; background: var(--accent); color: var(--accent-ink); }
+.sbody { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.stitle { font-weight: 800; }
+.slevel { align-self: flex-start; font-size: 0.75rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--ink); }
+.slevel.l0 { background: rgba(22, 163, 74, 0.14); color: var(--ok); }
+.slevel.l1 { background: var(--mid); color: var(--mid-ink); }
+.slevel.l2 { background: var(--hard); color: var(--hard-ink); }
+.sdesc { color: var(--muted); }
