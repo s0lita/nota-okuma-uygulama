@@ -17,7 +17,7 @@
   }, store.get('kn-prefs', {}));
   S.selection = null;
 
-  const APP_VERSION = '10';
+  const APP_VERSION = '11';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -98,7 +98,15 @@
     handleFile(new File([arr], last.name));
   }
 
+  audio.onProgress = (done, total, failed) => {
+    if (done < total) { $('heard').textContent = 'Piyano sesi yükleniyor ' + Math.round((done / total) * 100) + '%'; return; }
+    $('heard').textContent = '';
+    if (failed >= total) toast('Gerçek piyano sesi yüklenemedi, basit ses kullanılıyor. İnternet bağlantını kontrol et.');
+    else toast('Gerçek piyano sesi hazır 🎹');
+  };
+
   function openScore(sc) {
+    audio.loadPiano();
     stopAll();
     base = sc;
     score = pickView();
@@ -795,5 +803,5 @@
     }, 200);
   });
 
-  NO.app = { openScore, state: S, get notes() { return notes; }, get analysis() { return analysis; } };
+  NO.app = { openScore, audio, state: S, get notes() { return notes; }, get analysis() { return analysis; } };
 })(window.NO = window.NO || {});

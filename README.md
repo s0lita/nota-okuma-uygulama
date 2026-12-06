@@ -44,3 +44,10 @@ musescore.com'da şarkıyı ara → İndir → **MusicXML** ya da **MIDI** seç.
 | `js/audio.js` | Piyano sesi, metronom, çalıcı |
 | `js/keyboard.js` | Ekrandaki piyano klavyesi |
 | `js/app.js` | Arayüz ve uygulama mantığı |
+
+## Ses
+
+Piyano sesleri gerçek bir piyanodan kaydedilmiş örneklerdir (`audio/piano/`).
+Kaynak: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) projesinin piyano örnekleri
+(npm paketi `tonejs-instrument-piano-mp3`, MIT lisanslı). Dosya boyutunu küçültmek için her 3 yarım seste bir
+örnek alındı, mono ve 4,5 saniyeye kısaltıldı; aradaki notalar en yakın örneğin hızı değiştirilerek çalınır.

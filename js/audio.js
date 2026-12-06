@@ -1,9 +1,53 @@
-/* Ses: basit piyano sesi, metronom ve çalıcı */
+/* Ses: gerçek piyano kayıtları (yüklenene kadar yedek sentez), metronom ve çalıcı */
 (function (NO) {
   'use strict';
 
+  const SAMPLE_STEPS = { C: 0, Ds: 3, Fs: 6, A: 9 };
+  const SAMPLE_NAMES = [];
+  for (let o = 1; o <= 7; o++) for (const n in SAMPLE_STEPS) SAMPLE_NAMES.push(n + o);
+  SAMPLE_NAMES.push('C8');
+  const sampleMidi = (nm) => {
+    const m = /^([A-Za-z]+)(\d)$/.exec(nm);
+    return (+m[2] + 1) * 12 + SAMPLE_STEPS[m[1]];
+  };
+
   class Audio {
-    ensure() {
+    /* Gerçek piyano seslerini arka planda yükler (yaklaşık 1 MB). */
+    loadPiano() {
+      if (this.pianoLoading || !this.ensure(true)) return;
+      this.pianoLoading = true;
+      this.samples = new Map();
+      const names = SAMPLE_NAMES.slice().sort((a, b) => Math.abs(sampleMidi(a) - 62) - Math.abs(sampleMidi(b) - 62));
+      let done = 0, failed = 0;
+      const total = names.length;
+      const decode = (ab) => new Promise((res, rej) => {
+        const p = this.ctx.decodeAudioData(ab, res, rej);
+        if (p && p.then) p.then(res, rej);
+      });
+      const next = () => {
+        const nm = names.shift();
+        if (!nm) return Promise.resolve();
+        return fetch((NO.AUDIO_BASE || 'audio/piano/') + nm + '.mp3')
+          .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+          .then(decode)
+          .then((buf) => { this.samples.set(sampleMidi(nm), buf); })
+          .catch(() => { failed++; })
+          .then(() => { done++; if (this.onProgress) this.onProgress(done, total, failed); return next(); });
+      };
+      Promise.all([next(), next(), next(), next()]);
+    }
+
+    nearestSample(midi) {
+      if (!this.samples || !this.samples.size) return null;
+      let best = null, bd = Infinity;
+      for (const [m, buf] of this.samples) {
+        const d = Math.abs(m - midi);
+        if (d < bd) { bd = d; best = { midi: m, buf }; }
+      }
+      return bd <= 5 ? best : null;
+    }
+
+    ensure(noResume) {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return false;
@@ -15,7 +59,7 @@
         comp.ratio.value = 4;
         this.master.connect(comp).connect(this.ctx.destination);
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (!noResume && this.ctx.state === 'suspended') this.ctx.resume();
       return true;
     }
 
@@ -24,6 +68,23 @@
       const ctx = this.ctx;
       when = Math.max(when, ctx.currentTime);
       vel = vel == null ? 1 : vel;
+      const s = this.nearestSample(midi);
+      if (s) {
+        const src = ctx.createBufferSource();
+        src.buffer = s.buf;
+        src.playbackRate.value = Math.pow(2, (midi - s.midi) / 12);
+        const g = ctx.createGain();
+        const peak = 0.75 * (vel < 1 ? Math.max(0.15, vel) : 1);
+        const end = when + Math.max(0.15, dur);
+        g.gain.setValueAtTime(peak, when);
+        g.gain.setValueAtTime(peak, end);
+        g.gain.setTargetAtTime(0, end, 0.1); // tuş bırakılınca ses kesilir (piyanodaki keçe gibi)
+        src.connect(g).connect(this.master);
+        src.start(when);
+        src.stop(end + 0.8);
+        this.busyUntil = Math.max(this.busyUntil || 0, end + 0.35);
+        return;
+      }
       const f = 440 * Math.pow(2, (midi - 69) / 12);
       const o1 = ctx.createOscillator();
       o1.type = 'triangle';
