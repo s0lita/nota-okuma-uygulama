@@ -154,6 +154,7 @@
     $('optNameStyle').value = S.nameStyle;
     const playing = player.playing || !!wait;
     $('btnPlay').textContent = playing ? '■ Durdur' : S.wait ? '▶ Başla' : '▶ Çal';
+    $('btnPlay2').textContent = playing ? '■' : '▶';
     $('btnPlay').classList.toggle('active', playing);
 
     const parts = [];
@@ -635,6 +636,7 @@
     $('welcome').classList.remove('hidden');
     $('btnNew').classList.add('hidden');
     document.body.classList.remove('has-dock');
+    if (document.body.classList.contains('focus')) setFocus(false);
     if (store.get('kn-last', null)) $('btnLast').classList.remove('hidden');
   };
 
@@ -663,6 +665,47 @@
     if (player.playing) { resumeBeat = lastBeat; player.stop(); startPlayback(); }
   });
   $('btnPlay').onclick = togglePlay;
+  $('btnPlay2').onclick = togglePlay;
+  $('btnRestart2').onclick = restart;
+
+  /* ---------- klavye çubuğu yüksekliği, klavyeyi gizle, tam ekran ---------- */
+  const dock = $('keyboardDock');
+  const fitDock = () => document.body.style.setProperty('--dock-h', dock.offsetHeight + 16 + 'px');
+  if (window.ResizeObserver) new ResizeObserver(fitDock).observe(dock);
+  window.addEventListener('resize', fitDock);
+
+  function setKb(show) {
+    S.kb = show;
+    savePrefs();
+    dock.classList.toggle('kb-hidden', !show);
+    $('btnKb').textContent = show ? 'Klavyeyi gizle' : 'Klavyeyi göster';
+    fitDock();
+  }
+  setKb(S.kb !== false);
+  $('btnKb').onclick = () => setKb(!S.kb);
+
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function setFocus(on) {
+    document.body.classList.toggle('focus', on);
+    $('btnFull').textContent = on ? '✕ Tam ekrandan çık' : '⛶ Tam ekran';
+    const root = document.documentElement;
+    try {
+      if (on && !fsEl()) {
+        const req = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (req) { const r = req.call(root); if (r && r.catch) r.catch(() => {}); }
+      } else if (!on && fsEl()) {
+        const ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (ex) { const r = ex.call(document); if (r && r.catch) r.catch(() => {}); }
+      }
+    } catch (e) { /* tarayıcı tam ekranı desteklemiyorsa sadece arayüz sadeleşir */ }
+    fitDock();
+    if (score && !$('app').classList.contains('hidden')) draw();
+    window.scrollTo({ top: on ? $('score').getBoundingClientRect().top + window.scrollY - 8 : 0 });
+  }
+  $('btnFull').onclick = () => setFocus(!document.body.classList.contains('focus'));
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach((ev) => document.addEventListener(ev, () => {
+    if (!fsEl() && document.body.classList.contains('focus')) setFocus(false);
+  }));
   $('btnRestart').onclick = restart;
   $('btnMidi').onclick = connectMidi;
   $('btnMic').onclick = toggleMic;
