@@ -13,10 +13,29 @@
 
   const S = Object.assign({
     level: 'easy', hand: 'both', tempoPct: 70, wait: false, other: true, metro: false,
-    names: true, fingers: true, nameStyle: 'solfege', unroll: true,
+    names: true, fingers: true, nameStyle: 'solfege', unroll: true, kbSize: '88',
   }, store.get('kn-prefs', {}));
   S.selection = null;
 
+  const APP_VERSION = '10';
+  (function checkUpdate() {
+    if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j || !j.v || j.v === APP_VERSION) return;
+        let tried = null;
+        try { tried = sessionStorage.getItem('kn-upd'); } catch (e) { /* yok */ }
+        if (tried === j.v) return;
+        try { sessionStorage.setItem('kn-upd', j.v); } catch (e) { /* yok */ }
+        location.replace(location.pathname + '?v=' + j.v);
+      })
+      .catch(() => {});
+  })();
+  for (const el of document.querySelectorAll('.appver')) el.textContent = 'Sürüm ' + APP_VERSION;
+
+  const KB_RANGES = { 49: [36, 84], 61: [36, 96], 76: [28, 103], 88: [21, 108] };
+  let outOfRange = [];
   let base = null, score = null, notes = [], analysis = null, maxDur = 4;
   let resumeBeat = 0, lastBeat = 0, raf = 0;
   let wait = null;
@@ -107,7 +126,11 @@
     maxDur = notes.reduce((a, n) => Math.max(a, n.dur), 0.1);
     analysis = NO.analyze(score, notes, S.nameStyle);
     const all = notes.map((n) => n.midi);
-    keyboard.build(Math.min(48, ...all), Math.max(83, ...all), S.nameStyle);
+    const r = KB_RANGES[S.kbSize];
+    if (r) keyboard.build(r[0], r[1], S.nameStyle, true);
+    else keyboard.build(Math.min(48, ...all), Math.max(83, ...all), S.nameStyle);
+    outOfRange = r ? notes.filter((n) => n.midi < r[0] || n.midi > r[1]) : [];
+    if (outOfRange.length) toast('Dikkat: bu şarkıda ' + S.kbSize + ' tuşlu klavyende olmayan ' + outOfRange.length + ' nota var. O notaları bir oktav içeride çal.');
     draw();
     renderMeta();
     renderPlan();
@@ -120,7 +143,7 @@
     });
     syncControls();
     renderMeasureInfo();
-    if (!player.playing && !wait) renderer.setCursor(resumeBeat > 0 ? resumeBeat : null);
+    if (!player.playing && !wait) { renderer.setCursor(resumeBeat > 0 ? resumeBeat : null); clearHighlights(); }
   }
 
   function renderMeta() {
@@ -152,6 +175,7 @@
     $('optUnroll').checked = S.unroll;
     $('chipUnroll').classList.toggle('hidden', !(base && base.hasRepeats));
     $('optNameStyle').value = S.nameStyle;
+    $('optKb').value = S.kbSize;
     const playing = player.playing || !!wait;
     $('btnPlay').textContent = playing ? '■ Durdur' : S.wait ? '▶ Başla' : '▶ Çal';
     $('btnPlay2').textContent = playing ? '■' : '▶';
@@ -281,7 +305,7 @@
       const hands = activeHands();
       const sounding = soundingAt(beat).filter((n) => hands.includes(n.hand));
       const map = new Map();
-      for (const n of sounding) map.set(n.midi, { cls: 'hl-' + n.hand, finger: S.fingers ? n.finger : '' });
+      for (const n of sounding) map.set(n.midi, { cls: 'hl-' + n.hand, finger: S.fingers ? n.finger : '', name: NO.noteName(n, S.nameStyle) });
       keyboard.setHighlights(map);
       keyboard.scrollTo(sounding.map((n) => n.midi));
       renderer.setPlaying(new Set(sounding.map((n) => n.id)));
@@ -289,8 +313,29 @@
     raf = requestAnimationFrame(frame);
   }
 
+  /* Çalmıyorken klavyede: seçili ölçülerin notaları ya da başlangıç pozisyonu (parmak numaralarıyla) */
+  function previewMap() {
+    const map = new Map();
+    if (!notes.length) return map;
+    const hands = activeHands();
+    let list = [];
+    if (S.selection) {
+      const [a, b] = rangeBeats();
+      list = notes.filter((n) => hands.includes(n.hand) && n.start >= a - 1e-6 && n.start < b - 1e-6);
+    } else {
+      for (const h of hands) {
+        const first = notes.find((n) => n.hand === h && n.start >= resumeBeat - 1e-6);
+        if (first) list.push(...notes.filter((n) => n.hand === h && Math.abs(n.start - first.start) < 1e-6));
+      }
+    }
+    for (const n of list) if (!map.has(n.midi)) map.set(n.midi, { cls: 'pv-' + n.hand, finger: S.fingers ? n.finger : '', name: NO.noteName(n, S.nameStyle) });
+    return map;
+  }
+
   function clearHighlights() {
-    keyboard.setHighlights(new Map());
+    const map = player.playing || wait ? new Map() : previewMap();
+    keyboard.setHighlights(map);
+    if (map.size) keyboard.scrollTo([...map.keys()]);
     renderer.setPlaying(new Set());
   }
 
@@ -350,7 +395,7 @@
     const g = wait.groups[wait.idx];
     const map = new Map();
     for (const n of g.notes) {
-      map.set(n.midi, { cls: wait.ok.has(n.midi) ? 'ok' : 'expect-' + n.hand, finger: S.fingers ? n.finger : '' });
+      map.set(n.midi, { cls: wait.ok.has(n.midi) ? 'ok' : 'expect-' + n.hand, finger: S.fingers ? n.finger : '', name: NO.noteName(n, S.nameStyle) });
     }
     keyboard.setHighlights(map);
     keyboard.scrollTo(g.notes.map((n) => n.midi));
@@ -728,6 +773,11 @@
     resumeBeat = 0;
     recompute();
     toast(S.unroll ? 'Tekrarlar açıldı: nota çalma sırasıyla gösteriliyor.' : 'Nota yazıldığı gibi gösteriliyor (tekrarsız çalar).');
+  });
+  $('optKb').addEventListener('change', (e) => {
+    S.kbSize = e.target.value;
+    savePrefs();
+    recompute();
   });
   $('optNameStyle').addEventListener('change', (e) => {
     S.nameStyle = e.target.value;

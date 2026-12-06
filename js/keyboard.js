@@ -11,9 +11,12 @@
       this.hl = new Map();
     }
 
-    build(lo, hi, nameStyle) {
-      lo = lo - (((lo % 12) + 12) % 12); // Do'ya yuvarla
-      hi = hi + (11 - (((hi % 12) + 12) % 12)); // Si'ye yuvarla
+    build(lo, hi, nameStyle, exact) {
+      if (!exact) {
+        lo = lo - (((lo % 12) + 12) % 12); // Do'ya yuvarla
+        hi = hi + (11 - (((hi % 12) + 12) % 12)); // Si'ye yuvarla
+      }
+      this.nameStyle = nameStyle;
       this.lo = lo;
       this.hi = hi;
       const el = this.el;
@@ -24,7 +27,7 @@
       for (let m = lo; m <= hi; m++) if (!NO.isBlack(m)) whites.push(m);
       const inner = document.createElement('div');
       inner.className = 'kb-inner';
-      inner.style.minWidth = whites.length * 26 + 'px';
+      inner.style.minWidth = whites.length * (whites.length > 40 ? 24 : 26) + 'px';
       el.appendChild(inner);
       const ww = 100 / whites.length;
       let wi = 0;
@@ -40,14 +43,19 @@
           k.style.left = wi * ww + '%';
           k.style.width = ww + '%';
           const lab = document.createElement('span');
-          lab.className = 'klabel' + (m % 12 === 0 ? ' c' : '');
-          lab.textContent = NO.midiName(m, nameStyle, 0, m % 12 === 0);
+          lab.className = 'klabel' + (m % 12 === 0 ? ' c' : '') + (m === 60 ? ' mid' : '');
+          lab.textContent = m === 60 ? 'Orta ' + NO.midiName(m, nameStyle, 0, false) : NO.midiName(m, nameStyle, 0, m % 12 === 0);
           k.appendChild(lab);
           wi++;
         }
         const fin = document.createElement('span');
         fin.className = 'kfinger';
         k.appendChild(fin);
+        if (black) {
+          const nm = document.createElement('span');
+          nm.className = 'kname';
+          k.appendChild(nm);
+        }
         this.keys.set(m, k);
         inner.appendChild(k);
       }
@@ -81,14 +89,19 @@
         const n = map.get(m);
         if (!n || n.cls !== prev.cls || n.finger !== prev.finger) {
           const k = this.keys.get(m);
-          if (k) { k.classList.remove(prev.cls); k.querySelector('.kfinger').textContent = ''; }
+          if (k) { k.classList.remove(prev.cls); k.querySelector('.kfinger').textContent = ''; const nm = k.querySelector('.kname'); if (nm) nm.textContent = ''; }
         }
       }
       for (const [m, n] of map) {
         const prev = this.hl.get(m);
         if (prev && prev.cls === n.cls && prev.finger === n.finger) continue;
         const k = this.keys.get(m);
-        if (k) { k.classList.add(n.cls); k.querySelector('.kfinger').textContent = n.finger || ''; }
+        if (k) {
+          k.classList.add(n.cls);
+          k.querySelector('.kfinger').textContent = n.finger || '';
+          const nm = k.querySelector('.kname');
+          if (nm) nm.textContent = n.name || NO.midiName(m, this.nameStyle, 0);
+        }
       }
       this.hl = new Map(map);
     }

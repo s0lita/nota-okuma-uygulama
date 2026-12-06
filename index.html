@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Cache-Control" content="no-cache">
   <title>Kolay Nota</title>
   <meta name="description" content="Karmaşık piyano notalarını sade, okunabilir hale getiren ve adım adım çalışmayı öğreten uygulama.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=9">
+  <link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
   <header class="top">
@@ -16,7 +17,7 @@
       <span class="logo" aria-hidden="true">♪</span>
       <div>
         <h1>Kolay Nota</h1>
-        <p>Karmaşık notayı sadeleştir, adım adım çalmayı öğren</p>
+        <p>Karmaşık notayı sadeleştir, adım adım çalmayı öğren · <span class="appver"></span></p>
       </div>
     </div>
     <button id="btnNew" class="ghost hidden" type="button">Başka nota yükle</button>
@@ -103,6 +104,13 @@
           <label class="chip"><input type="checkbox" id="optNames" checked><span>Nota adları</span></label>
           <label class="chip"><input type="checkbox" id="optFingers" checked><span>Parmak no.</span></label>
           <label class="chip hidden" id="chipUnroll"><input type="checkbox" id="optUnroll" checked><span>Tekrarları aç</span></label>
+          <select id="optKb" aria-label="Klavyemdeki tuş sayısı">
+            <option value="88">Klavyem: 88 tuş</option>
+            <option value="76">Klavyem: 76 tuş</option>
+            <option value="61">Klavyem: 61 tuş</option>
+            <option value="49">Klavyem: 49 tuş</option>
+            <option value="auto">Klavye: şarkıya göre</option>
+          </select>
           <select id="optNameStyle" aria-label="Nota adı türü">
             <option value="solfege">Do Re Mi</option>
             <option value="letter">C D E</option>
@@ -213,15 +221,15 @@
     window.addEventListener('unhandledrejection', function (e) { window.__err((e.reason && e.reason.message) || 'bilinmeyen hata'); });
   </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/model.js?v=9"></script>
-  <script src="js/songs.js?v=9"></script>
-  <script src="js/simplify.js?v=9"></script>
-  <script src="js/fingering.js?v=9"></script>
-  <script src="js/analysis.js?v=9"></script>
-  <script src="js/audio.js?v=9"></script>
-  <script src="js/render.js?v=9"></script>
-  <script src="js/keyboard.js?v=9"></script>
-  <script src="js/mic.js?v=9"></script>
-  <script src="js/app.js?v=9"></script>
+  <script src="js/model.js?v=10"></script>
+  <script src="js/songs.js?v=10"></script>
+  <script src="js/simplify.js?v=10"></script>
+  <script src="js/fingering.js?v=10"></script>
+  <script src="js/analysis.js?v=10"></script>
+  <script src="js/audio.js?v=10"></script>
+  <script src="js/render.js?v=10"></script>
+  <script src="js/keyboard.js?v=10"></script>
+  <script src="js/mic.js?v=10"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

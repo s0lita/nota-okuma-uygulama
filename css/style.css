@@ -328,3 +328,17 @@ body.focus .kb-inner { height: 100px; }
 @media (max-width: 1024px), (max-height: 820px) {
   .toolbar { position: static; }
 }
+
+/* Önizleme (çalmıyorken), siyah tuş adları, orta Do */
+.key.white.pv-R { background: var(--R-soft) !important; }
+.key.white.pv-L { background: var(--L-soft) !important; }
+.key.white.pv-R .kfinger { color: var(--R); }
+.key.white.pv-L .kfinger { color: var(--L); }
+.key.black.pv-R { background: var(--R) !important; filter: brightness(0.75); }
+.key.black.pv-L { background: var(--L) !important; filter: brightness(0.75); }
+.kname { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 9px; font-weight: 800; color: #fff; pointer-events: none; line-height: 1.1; }
+.klabel.mid { color: var(--accent) !important; font-weight: 800; }
+.key.white:has(.klabel.mid) { box-shadow: inset 0 -3px 0 var(--accent); }
+.bkpill { fill: var(--ink); }
+.ng .nname.bk { fill: var(--bg); }
+.chips select { max-width: 100%; }
