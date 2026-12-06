@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
   <header class="top">
@@ -201,16 +201,27 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+  <script>
+    window.__err = function (msg) {
+      var t = document.getElementById('toast');
+      if (!t) return;
+      t.textContent = 'Bir hata oldu: ' + msg + ' — sayfayı yenile.';
+      t.classList.add('show');
+      setTimeout(function () { t.classList.remove('show'); }, 6000);
+    };
+    window.addEventListener('error', function (e) { window.__err(e.message || 'bilinmeyen hata'); });
+    window.addEventListener('unhandledrejection', function (e) { window.__err((e.reason && e.reason.message) || 'bilinmeyen hata'); });
+  </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/model.js"></script>
-  <script src="js/songs.js"></script>
-  <script src="js/simplify.js"></script>
-  <script src="js/fingering.js"></script>
-  <script src="js/analysis.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/render.js"></script>
-  <script src="js/keyboard.js"></script>
-  <script src="js/mic.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/model.js?v=9"></script>
+  <script src="js/songs.js?v=9"></script>
+  <script src="js/simplify.js?v=9"></script>
+  <script src="js/fingering.js?v=9"></script>
+  <script src="js/analysis.js?v=9"></script>
+  <script src="js/audio.js?v=9"></script>
+  <script src="js/render.js?v=9"></script>
+  <script src="js/keyboard.js?v=9"></script>
+  <script src="js/mic.js?v=9"></script>
+  <script src="js/app.js?v=9"></script>
 </body>
 </html>
