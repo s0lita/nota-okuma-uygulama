@@ -28,6 +28,7 @@
 
     render(score, notes, analysis, opts) {
       this.score = score;
+      this.lastRow = -1;
       this.notes = notes;
       this.opts = opts;
       this.noteEls = new Map();
@@ -283,7 +284,7 @@
     }
 
     setCursor(beat, follow) {
-      if (beat == null) { this.cursor.style.display = 'none'; return; }
+      if (beat == null) { this.cursor.style.display = 'none'; this.lastRow = -1; return; }
       const p = this.xyOf(beat);
       if (!p) return;
       const row = this.rows[p.row];

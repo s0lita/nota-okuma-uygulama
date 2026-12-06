@@ -14,7 +14,7 @@
     return groups;
   }
 
-  function handStats(notes, m, hand, prevGroup) {
+  function handStats(notes, m, hand, prevGroup, tempo) {
     const list = notes.filter((n) => n.hand === hand && n.start >= m.start - 1e-6 && n.start < m.start + m.length - 1e-6);
     const st = { hand, count: list.length, onsets: 0, shortest: Infinity, maxLeap: 0, leapFrom: null, leapTo: null, chord: 1, span: 0, crossings: 0, black: 0, density: 0 };
     if (!list.length) return st;
@@ -45,14 +45,17 @@
       prev = g;
     }
     st.lastGroup = prev;
+    const sec = 60 / (tempo || 100); // bir vuruş kaç saniye
+    st.shortSec = st.shortest * sec;
+    st.perSec = st.density / sec;
     return st;
   }
 
   function scoreOf(st) {
     if (!st.count) return 0;
-    let s = st.density * 0.9;
-    if (st.shortest <= 0.25) s += 1.6; else if (st.shortest <= 0.5) s += 0.7;
-    if (st.maxLeap > 12) s += 1.8; else if (st.maxLeap > 7) s += 0.9;
+    let s = Math.min(3.5, st.perSec * 0.55);
+    if (st.shortSec <= 0.2) s += 1.6; else if (st.shortSec <= 0.3) s += 0.9; else if (st.shortSec <= 0.45) s += 0.4;
+    if (st.maxLeap > 12) s += 1.8; else if (st.maxLeap > 9) s += 0.9;
     if (st.chord >= 3) s += 1.3; else if (st.chord === 2) s += 0.5;
     if (st.span > 12) s += 2;
     s += Math.min(2, st.crossings * 0.7);
@@ -77,12 +80,12 @@
     for (const st of [ms.R, ms.L]) {
       if (!st.count) continue;
       const h = HAND_TR[st.hand];
-      if (st.shortest <= 0.25 || st.density >= 3) {
+      if (st.shortSec <= 0.3 || st.perSec >= 3.5) {
         tips.push({ kind: 'speed', text: h + ': notalar hızlı. Önce %50 tempoda, metronomla çal. Takılmadan 3 kez çalınca tempoyu %10 artır.' });
       } else if (st.shortest <= 0.5 && st.density >= 2) {
         tips.push({ kind: 'speed', text: h + ': sekizlik notalar var. İçinden “bir-ve-iki-ve” diye sayarak, yavaş çal.' });
       }
-      if (st.maxLeap > 7 && st.leapFrom) {
+      if (st.maxLeap > 9 && st.leapFrom) {
         tips.push({ kind: 'leap', text: h + ': büyük atlama var (' + nm(st.leapFrom) + ' → ' + nm(st.leapTo) + '). Atlamadan önce gözünle hedef tuşa bak, elini erken kaydır. Sadece bu iki notayı 5 kez çalış.' });
       }
       if (st.span > 12) {
@@ -109,8 +112,8 @@
     const perMeasure = [];
     let prevR = null, prevL = null;
     for (const m of score.measures) {
-      const R = handStats(notes, m, 'R', prevR);
-      const L = handStats(notes, m, 'L', prevL);
+      const R = handStats(notes, m, 'R', prevR, score.tempo);
+      const L = handStats(notes, m, 'L', prevL, score.tempo);
       if (R.lastGroup) prevR = R.lastGroup;
       if (L.lastGroup) prevL = L.lastGroup;
       const coord = coordination(notes, m);
@@ -150,7 +153,8 @@
     }
 
     const avg = perMeasure.reduce((a, e) => a + e.score.both, 0) / Math.max(1, perMeasure.length);
-    const overall = avg >= 4 ? 'Zor' : avg >= 2.6 ? 'Orta' : 'Kolay';
+    const share = (lv) => perMeasure.filter((e) => e.level.both >= lv).length / Math.max(1, perMeasure.length);
+    const overall = avg >= 5 || share(2) >= 0.3 ? 'Zor' : avg >= 3.3 || share(1) >= 0.3 ? 'Orta' : 'Kolay';
     return { perMeasure, sections: split, handInfo, overall, avg };
   };
 

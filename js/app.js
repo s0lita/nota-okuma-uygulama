@@ -16,8 +16,20 @@
     names: true, fingers: true, nameStyle: 'solfege', unroll: true, kbSize: '88',
   }, store.get('kn-prefs', {}));
   S.selection = null;
+  // kayıtlı ayarlar bozuk ya da eski sürümden kalmışsa varsayılana dön
+  (function sanitize() {
+    const D = { level: 'easy', hand: 'both', tempoPct: 70, nameStyle: 'solfege', kbSize: '88', wait: false, other: true, metro: false, names: true, fingers: true, unroll: true };
+    if (!NO.LEVELS[S.level]) S.level = D.level;
+    if (!['R', 'L', 'both'].includes(S.hand)) S.hand = D.hand;
+    S.tempoPct = Math.round(+S.tempoPct / 5) * 5;
+    if (!(S.tempoPct >= 25 && S.tempoPct <= 120)) S.tempoPct = D.tempoPct;
+    if (!['solfege', 'letter'].includes(S.nameStyle)) S.nameStyle = D.nameStyle;
+    S.kbSize = String(S.kbSize);
+    if (!['49', '61', '76', '88', 'auto'].includes(S.kbSize)) S.kbSize = D.kbSize;
+    for (const k of ['wait', 'other', 'metro', 'names', 'fingers', 'unroll']) if (typeof S[k] !== 'boolean') S[k] = D[k];
+  })();
 
-  const APP_VERSION = '11';
+  const APP_VERSION = '12';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -41,6 +53,7 @@
   let wait = null;
   let octaveShift = 0;
 
+  const DOCK_DEFAULT = $('dockStatus').textContent;
   const audio = new NO.Audio();
   const player = new NO.Player(audio);
   const renderer = new NO.Renderer($('score'));
@@ -91,11 +104,17 @@
 
   function loadLast() {
     const last = store.get('kn-last', null);
-    if (!last) return;
-    const bin = atob(last.data);
-    const arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    handleFile(new File([arr], last.name));
+    if (!last || !last.data) return;
+    try {
+      const bin = atob(last.data);
+      const arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      handleFile(new File([arr], last.name || 'nota'));
+    } catch (e) {
+      store.set('kn-last', null);
+      $('btnLast').classList.add('hidden');
+      showError('Son açılan dosya okunamadı. Dosyayı yeniden seç.');
+    }
   }
 
   audio.onProgress = (done, total, failed) => {
@@ -112,6 +131,8 @@
     score = pickView();
     S.selection = null;
     resumeBeat = 0;
+    lastBeat = 0;
+    $('dockStatus').textContent = DOCK_DEFAULT;
     $('welcome').classList.add('hidden');
     $('app').classList.remove('hidden');
     $('keyboardDock').classList.remove('hidden');
@@ -348,18 +369,21 @@
   }
 
   function pause() {
+    const was = player.playing || !!wait;
     if (player.playing) resumeBeat = lastBeat;
     if (wait) resumeBeat = wait.groups[wait.idx] ? wait.groups[wait.idx].start : 0;
     player.stop();
+    audio.silence();
     wait = null;
     cancelAnimationFrame(raf);
     clearHighlights();
-    $('dockStatus').textContent = 'Durduruldu. ▶ ile kaldığın yerden devam edersin, ⏮ ile başa dönersin.';
+    if (was) $('dockStatus').textContent = 'Durduruldu. ▶ ile kaldığın yerden devam edersin, ⏮ ile başa dönersin.';
     syncControls();
   }
 
   function stopAll() {
     player.stop();
+    audio.silence();
     wait = null;
     cancelAnimationFrame(raf);
     if (score) clearHighlights();
@@ -427,7 +451,7 @@
       const other = S.hand === 'R' ? 'L' : 'R';
       for (const n of notes) {
         if (n.hand === other && n.start >= prev.start - 1e-6 && n.start < end - 1e-6) {
-          audio.note(n.midi, t0 + (n.start - prev.start) * spb(), n.dur * spb(), 0.3);
+          audio.note(n.midi, t0 + (n.start - prev.start) * spb(), n.dur * spb(), 0.3, true);
         }
       }
     }
@@ -460,7 +484,7 @@
       wait.ok.add(hit.midi);
       if (g.notes.every((n) => wait.ok.has(n.midi))) advanceWait();
       else showWaitGroup();
-    } else {
+    } else if (!fromMic) {
       keyboard.flash(midi, 'wrong');
     }
   }
@@ -498,27 +522,37 @@
   function onKeyUp() {}
 
   const KEYMAP = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12, o: 13, l: 14, p: 15 };
-  const downKeys = new Set();
+  const downKeys = new Map();
   document.addEventListener('keydown', (e) => {
     if (!score || $('app').classList.contains('hidden')) return;
-    if (e.target.closest && e.target.closest('input[type=text], select, textarea')) return;
+    if (e.target.closest && e.target.closest('input[type=text], input[type=number], select, textarea, [contenteditable]')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.code === 'Space') { e.preventDefault(); togglePlay(); return; }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (e.repeat) return;
+      // odaktaki düğme/kutucuk Space ile bir de kendisi tıklanmasın
+      if (e.target !== document.body && e.target.blur) e.target.blur();
+      togglePlay();
+      return;
+    }
+    if (!e.key) return;
     const k = e.key.toLowerCase();
     if (k === 'z') { octaveShift = Math.max(-3, octaveShift - 1); toast('Bilgisayar klavyesi: Do' + (4 + octaveShift)); return; }
     if (k === 'x') { octaveShift = Math.min(3, octaveShift + 1); toast('Bilgisayar klavyesi: Do' + (4 + octaveShift)); return; }
     if (!(k in KEYMAP) || e.repeat || downKeys.has(k)) return;
-    downKeys.add(k);
     const midi = 60 + octaveShift * 12 + KEYMAP[k];
+    downKeys.set(k, midi);
     keyboard.pressVisual(midi, true);
     onKeyDown(midi, true);
   });
   document.addEventListener('keyup', (e) => {
+    if (!e.key) return;
     const k = e.key.toLowerCase();
-    if (!(k in KEYMAP)) return;
+    if (!downKeys.has(k)) return;
+    keyboard.pressVisual(downKeys.get(k), false);
     downKeys.delete(k);
-    keyboard.pressVisual(60 + octaveShift * 12 + KEYMAP[k], false);
   });
+  window.addEventListener('blur', () => { for (const m of downKeys.values()) keyboard.pressVisual(m, false); downKeys.clear(); });
 
   async function connectMidi() {
     if (!navigator.requestMIDIAccess) { toast('Bu tarayıcı MIDI klavyeyi desteklemiyor (Chrome ya da Edge dene).'); return; }
@@ -658,7 +692,7 @@
   function switchTab(name) {
     for (const b of document.querySelectorAll('.tab')) b.classList.toggle('active', b.dataset.tab === name);
     for (const p of ['score', 'plan', 'tips']) $('tab-' + p).classList.toggle('hidden', p !== name);
-    if (name !== 'score') pause();
+    if (name !== 'score' && (player.playing || wait)) pause();
   }
 
   /* ---------- olaylar ---------- */
@@ -723,7 +757,7 @@
 
   /* ---------- klavye çubuğu yüksekliği, klavyeyi gizle, tam ekran ---------- */
   const dock = $('keyboardDock');
-  const fitDock = () => document.body.style.setProperty('--dock-h', dock.offsetHeight + 16 + 'px');
+  const fitDock = () => document.documentElement.style.setProperty('--dock-h', dock.offsetHeight + 16 + 'px');
   if (window.ResizeObserver) new ResizeObserver(fitDock).observe(dock);
   window.addEventListener('resize', fitDock);
 

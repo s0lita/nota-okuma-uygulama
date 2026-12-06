@@ -59,12 +59,36 @@
         comp.ratio.value = 4;
         this.master.connect(comp).connect(this.ctx.destination);
       }
-      if (!noResume && this.ctx.state === 'suspended') this.ctx.resume();
+      if (!noResume && this.ctx.state !== 'running' && this.ctx.state !== 'closed') {
+        try { const r = this.ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* yok */ }
+      }
       return true;
     }
 
-    note(midi, when, dur, vel) {
+    /* Çalıcının sıraya koyduğu sesleri hemen sustur (Durdur'a basınca uzun notalar çalmaya devam etmesin) */
+    silence() {
+      if (!this.voices || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      for (const v of this.voices) {
+        try {
+          v.g.gain.cancelScheduledValues(t);
+          v.g.gain.setValueAtTime(v.g.gain.value, t);
+          v.g.gain.setTargetAtTime(0, t, 0.03);
+          for (const s of v.src) s.stop(t + 0.2);
+        } catch (e) { /* zaten bitmiş */ }
+      }
+      this.voices.clear();
+    }
+
+    note(midi, when, dur, vel, track) {
       if (!this.ensure()) return;
+      const reg = (g, srcs) => {
+        if (!track) return;
+        if (!this.voices) this.voices = new Set();
+        const v = { g, src: srcs };
+        this.voices.add(v);
+        srcs[0].onended = () => this.voices && this.voices.delete(v);
+      };
       const ctx = this.ctx;
       when = Math.max(when, ctx.currentTime);
       vel = vel == null ? 1 : vel;
@@ -82,6 +106,7 @@
         src.connect(g).connect(this.master);
         src.start(when);
         src.stop(end + 0.8);
+        reg(g, [src]);
         this.busyUntil = Math.max(this.busyUntil || 0, end + 0.35);
         return;
       }
@@ -113,6 +138,7 @@
       o2.start(when);
       o1.stop(end + 0.6);
       o2.stop(end + 0.6);
+      reg(env, [o1, o2]);
     }
 
     click(when, accent) {
@@ -184,7 +210,7 @@
           const e = ev[this.idx++];
           if (e.start < seg.beat - 1e-9) continue;
           const d = Math.min(e.dur, limit - e.start);
-          a.note(e.midi, seg.t + (e.start - seg.beat) * spb, d * spb * 0.97, e.vel);
+          a.note(e.midi, seg.t + (e.start - seg.beat) * spb, d * spb * 0.97, e.vel, true);
         }
         if (o.metronome) {
           while (this.tickIdx < o.ticks.length && o.ticks[this.tickIdx].beat < target - 1e-9) {
@@ -220,6 +246,7 @@
     }
 
     stop() {
+      if (this.playing) this.audio.silence();
       this.playing = false;
       clearInterval(this.timer);
       this.timer = null;

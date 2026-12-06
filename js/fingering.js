@@ -33,6 +33,16 @@
     return 9 + Math.abs(x);
   }
 
+  // beyaz tuş cinsinden konum (siyah tuş iki beyazın ortası)
+  const WPOS = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6];
+  const wpos = (m) => Math.floor(m / 12) * 7 + WPOS[m % 12];
+  // bu parmakla bu notaya basınca başparmağın düştüğü yer: elin "pozisyonu"
+  const handPos = (opt, hand) => {
+    let best = null;
+    for (const [m, f] of opt.pairs) if (!best || f < best[1]) best = [m, f];
+    return hand === 'R' ? wpos(best[0]) - (best[1] - 1) : wpos(best[0]) + (best[1] - 1);
+  };
+
   function nodeCost(f, midi) {
     let c = 0;
     if (NO.isBlack(midi)) {
@@ -90,6 +100,7 @@
     const trans = (A, B, gap) => {
       let best = Infinity;
       for (const [pa, fa] of A.pairs) for (const [pb, fb] of B.pairs) best = Math.min(best, pairCost(fa, pa, fb, pb, hand));
+      best += 0.3 * Math.abs(handPos(A, hand) - handPos(B, hand)); // el gereksiz yere kaymasın
       return gap >= 1 ? best * 0.35 : gap >= 0.24 ? best * 0.5 : best;
     };
     // Viterbi
