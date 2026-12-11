@@ -34,7 +34,7 @@
       for (let m = lo; m <= hi; m++) {
         const k = document.createElement('div');
         const black = NO.isBlack(m);
-        k.className = 'key ' + (black ? 'black' : 'white');
+        k.className = 'key ' + (black ? 'black' : 'white') + (m === 60 ? ' midc' : '');
         k.dataset.midi = m;
         if (black) {
           k.style.left = `calc(${wi * ww}% - ${ww * 0.32}%)`;
@@ -89,7 +89,7 @@
         const n = map.get(m);
         if (!n || n.cls !== prev.cls || n.finger !== prev.finger) {
           const k = this.keys.get(m);
-          if (k) { k.classList.remove(prev.cls); k.querySelector('.kfinger').textContent = ''; const nm = k.querySelector('.kname'); if (nm) nm.textContent = ''; }
+          if (k) { k.classList.remove(...prev.cls.split(' ')); k.querySelector('.kfinger').textContent = ''; const nm = k.querySelector('.kname'); if (nm) nm.textContent = ''; }
         }
       }
       for (const [m, n] of map) {
@@ -97,7 +97,7 @@
         if (prev && prev.cls === n.cls && prev.finger === n.finger) continue;
         const k = this.keys.get(m);
         if (k) {
-          k.classList.add(n.cls);
+          k.classList.add(...n.cls.split(' '));
           k.querySelector('.kfinger').textContent = n.finger || '';
           const nm = k.querySelector('.kname');
           if (nm) nm.textContent = n.name || NO.midiName(m, this.nameStyle, 0);

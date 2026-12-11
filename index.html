@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=15">
+  <link rel="stylesheet" href="css/style.css?v=16">
 </head>
 <body>
   <header class="top">
@@ -127,6 +127,7 @@
 
       <div id="hint" class="hint"></div>
       <div id="measureInfo" class="card minfo hidden"></div>
+      <section id="handGuide" class="card guide"></section>
 
       <section class="card scorecard">
         <div class="legend small">
@@ -134,6 +135,7 @@
           <span><i class="dotc L"></i>Sol el (alt dizek)</span>
           <span><i class="sw hard"></i>Zor ölçü</span>
           <span><i class="sw mid"></i>Biraz zor</span>
+          <span><i class="fsw">2</i>El kayar (parmağı yeni yere koy)</span>
           <span class="muted">Ölçüye dokun: seç ve tekrar çal</span>
         </div>
         <div id="score" class="score"></div>
@@ -228,15 +230,16 @@
     window.addEventListener('unhandledrejection', function (e) { window.__err((e.reason && e.reason.message) || 'bilinmeyen hata'); });
   </script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/model.js?v=15"></script>
-  <script src="js/songs.js?v=15"></script>
-  <script src="js/simplify.js?v=15"></script>
-  <script src="js/fingering.js?v=15"></script>
-  <script src="js/analysis.js?v=15"></script>
-  <script src="js/audio.js?v=15"></script>
-  <script src="js/render.js?v=15"></script>
-  <script src="js/keyboard.js?v=15"></script>
-  <script src="js/mic.js?v=15"></script>
-  <script src="js/app.js?v=15"></script>
+  <script src="js/model.js?v=16"></script>
+  <script src="js/songs.js?v=16"></script>
+  <script src="js/simplify.js?v=16"></script>
+  <script src="js/fingering.js?v=16"></script>
+  <script src="js/hands.js?v=16"></script>
+  <script src="js/analysis.js?v=16"></script>
+  <script src="js/audio.js?v=16"></script>
+  <script src="js/render.js?v=16"></script>
+  <script src="js/keyboard.js?v=16"></script>
+  <script src="js/mic.js?v=16"></script>
+  <script src="js/app.js?v=16"></script>
 </body>
 </html>

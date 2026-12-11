@@ -268,7 +268,8 @@
       if (o.showFingers) {
         ordered.forEach((n, i) => {
           if (!n.finger) return;
-          el('text', { x, y: P.fingerY + i * 13, class: 'finger ' + hand }, grp, n.finger);
+          if (n.shift) el('circle', { cx: x, cy: P.fingerY + i * 13 - 4.2, r: 7.5, class: 'fshift ' + hand }, grp);
+          el('text', { x, y: P.fingerY + i * 13, class: 'finger ' + hand + (n.shift ? ' sh' : '') }, grp, n.finger);
         });
       }
     }

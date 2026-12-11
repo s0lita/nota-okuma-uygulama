@@ -9,10 +9,17 @@
     '3-4': [1, 2, 4], '3-5': [3, 4, 6], '4-5': [1, 2, 3],
   };
 
+  // Çok zorlayan bir uzanış ya da parmak geçişi yerine eli kaydırmak hep mümkün: maliyet bundan fazla olmasın
   function pairCost(f1, p1, f2, p2, hand) {
+    const c = rawPairCost(f1, p1, f2, p2, hand);
+    if (p1 === p2 || (f1 === f2 && Math.abs(p2 - p1) <= 4)) return c;
+    return Math.min(c, 3.2 + Math.abs(p2 - p1) * 0.04);
+  }
+
+  function rawPairCost(f1, p1, f2, p2, hand) {
     let d = p2 - p1;
     if (hand === 'L') d = -d;
-    if (d === 0) return f1 === f2 ? 0 : 1.5;
+    if (d === 0) return f1 === f2 ? 0 : 4; // aynı notada parmak değiştirmek gereksiz
     if (f1 === f2) return 7 + Math.abs(d) * 0.5;
     if (Math.abs(d) > 12) return 3; // büyük atlama: el zaten yer değiştirir
     let a = f1, b = f2, x = d;

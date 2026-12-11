@@ -29,7 +29,7 @@
     for (const k of ['wait', 'other', 'metro', 'names', 'fingers', 'unroll']) if (typeof S[k] !== 'boolean') S[k] = D[k];
   })();
 
-  const APP_VERSION = '15';
+  const APP_VERSION = '16';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -49,6 +49,7 @@
   const KB_RANGES = { 49: [36, 84], 61: [36, 96], 76: [28, 103], 88: [21, 108] };
   let outOfRange = [];
   let base = null, score = null, notes = [], analysis = null, maxDur = 4;
+  let positions = { R: [], L: [] }, posOf = new Map(), shiftNotes = [], lastStatus = '';
   let resumeBeat = 0, lastBeat = 0, raf = 0;
   let wait = null;
   let octaveShift = 0;
@@ -255,6 +256,7 @@
     stopAll();
     notes = NO.simplify(score, S.level);
     NO.assignFingers(notes);
+    computePositions();
     maxDur = notes.reduce((a, n) => Math.max(a, n.dur), 0.1);
     analysis = NO.analyze(score, notes, S.nameStyle);
     const all = notes.map((n) => n.midi);
@@ -275,6 +277,7 @@
     });
     syncControls();
     renderMeasureInfo();
+    renderGuide();
     if (!player.playing && !wait) { renderer.setCursor(resumeBeat > 0 ? resumeBeat : null); clearHighlights(); }
   }
 
@@ -320,6 +323,79 @@
     if (S.wait) parts.push('<b>Bekleme modu:</b> doğru tuşa basınca nota ilerler');
     if (S.selection) parts.push('<b>Döngü:</b> ölçü ' + score.measures[S.selection[0]].number + (S.selection[1] > S.selection[0] ? '–' + score.measures[S.selection[1]].number : '') + ' tekrar tekrar çalar');
     $('hint').innerHTML = parts.join(' · ');
+  }
+
+  /* ---------- el pozisyonları ve Orta Do rehberi ---------- */
+  function computePositions() {
+    posOf = new Map();
+    positions = { R: NO.Hands.positionsOf(notes, 'R'), L: NO.Hands.positionsOf(notes, 'L') };
+    for (const h of ['R', 'L']) for (const p of positions[h]) for (const n of p.notes) posOf.set(n.id, p);
+    shiftNotes = notes.filter((n) => n.shift).sort((a, b) => a.start - b.start);
+  }
+
+  // o anda (beat) elin durduğu pozisyon
+  function positionAt(hand, beat) {
+    const list = positions[hand];
+    if (!list.length) return null;
+    let p = list[0];
+    for (const q of list) if (q.start <= beat + 1e-6) p = q; else break;
+    return p;
+  }
+
+  function refBeat() {
+    return S.selection ? score.measures[S.selection[0]].start : resumeBeat;
+  }
+
+  const FNAME = { 1: 'başparmak', 2: 'işaret', 3: 'orta', 4: 'yüzük', 5: 'serçe' };
+  const keyName = (m) => NO.midiName(m, S.nameStyle, score.fifths, false);
+
+  function describePos(p) {
+    const k1 = p.keys.get(1), k5 = p.keys.get(5);
+    const parts = [];
+    if (k1) parts.push('başparmak (1) <b>' + keyName(k1.midi) + '</b>');
+    if (k5) parts.push('serçe (5) <b>' + keyName(k5.midi) + '</b>');
+    const anchor = k1 || k5 || [...p.keys.values()][0];
+    return parts.join(', ') + ' üstünde. Yeri: ' + NO.Hands.whereFromMiddleC(anchor.midi) + '.';
+  }
+
+  function shiftText(n) {
+    return 'Ölçü ' + score.measures[NO.measureIndexAt(score, n.start)].number + ': ' + HAND_TR[n.hand].toLowerCase() + ' kayar → ' + n.finger + '. parmağını ' + keyName(n.midi) + ' tuşuna koy (' + NO.Hands.whereFromMiddleC(n.midi) + ')';
+  }
+
+  function renderGuide() {
+    const box = $('handGuide');
+    if (!score || !notes.length) { box.innerHTML = ''; return; }
+    const hands = activeHands();
+    const beat = refBeat();
+    const marks = new Map();
+    const lines = [];
+    for (const h of hands) {
+      const p = positionAt(h, beat);
+      if (!p) continue;
+      const firstStart = p.notes.find((n) => n.start >= beat - 1e-6) || p.notes[0];
+      const first = p.notes.filter((n) => Math.abs(n.start - firstStart.start) < 1e-6);
+      for (const [f, k] of p.keys) if (!marks.has(k.midi)) marks.set(k.midi, { hand: h, finger: f, plays: first.some((n) => n.midi === k.midi) });
+      lines.push('<li class="handline"><i class="dotc ' + h + '"></i><span><b>' + HAND_TR[h] + ':</b> ' + describePos(p) +
+        ' İlk basacağın: <b>' + first.map((n) => keyName(n.midi) + ' (' + n.finger + '. parmak)').join(' + ') + '</b>.</span></li>');
+    }
+    const upcoming = shiftNotes.filter((n) => hands.includes(n.hand) && n.start > beat + 1e-6);
+    const seen = new Set();
+    const next = [];
+    for (const n of upcoming) { const k = n.hand + n.start; if (seen.has(k)) continue; seen.add(k); next.push(n); if (next.length >= 4) break; }
+    const cnt = (h) => positions[h].filter((p) => p.moved).length;
+    const open = S.guide !== false;
+    box.classList.toggle('closed', !open);
+    box.innerHTML =
+      '<div class="guide-head"><h3>✋ Elini nereye koyacaksın?</h3><button id="btnGuide" class="ghost small" type="button">' + (open ? 'Gizle' : 'Göster') + '</button></div>' +
+      '<div class="guide-body">' +
+      '<p class="small"><b>Orta Do’yu bul:</b> ' + esc(NO.Hands.middleCHelp(S.kbSize)) + ' Klavyende kaç tuş olduğundan emin değilsen beyaz tuşları say: 52 beyaz = 88 tuş, 44 = 76, 36 = 61, 29 = 49.</p>' +
+      '<div class="kbwrap">' + NO.Hands.miniKeyboard(marks, { nameStyle: S.nameStyle, label: 'Başlangıçta ellerin' }) + '</div>' +
+      '<p class="small muted">Mor ok = Orta Do. Koyu renkli tuşlara ilk basarsın; açık renkliler, parmağın bekleyeceği tuşlar. Daire içindeki sayı = parmak numarası.</p>' +
+      '<ul class="small">' + lines.join('') + '</ul>' +
+      (next.length ? '<p class="small"><b>Sıradaki el kaydırmalar:</b></p><ul class="small">' + next.map((n) => '<li>' + esc(shiftText(n)) + '</li>').join('') + '</ul>' : '') +
+      '<p class="small muted">Bu seviyede el ' + hands.map((h) => HAND_TR[h].toLowerCase() + ' ' + cnt(h) + ' kez').join(', ') + ' yer değiştiriyor. Notada parmak numarası <i class="fsw">2</i> sarı daire içindeyse orada eli yeni yere koy.</p>' +
+      '</div>';
+    $('btnGuide').onclick = () => { S.guide = !open; savePrefs(); renderGuide(); };
   }
 
   /* ---------- ölçü bilgisi ---------- */
@@ -401,6 +477,7 @@
       else if (S.other) events.push({ start: n.start, dur: n.dur, midi: n.midi, vel: 0.3 });
     }
     const [a, b] = rangeBeats();
+    lastStatus = '';
     let from = resumeBeat;
     if (from < a - 1e-6 || from >= b - 1e-6) from = a;
     player.play({
@@ -441,6 +518,9 @@
       keyboard.setHighlights(map);
       keyboard.scrollTo(sounding.map((n) => n.midi));
       renderer.setPlaying(new Set(sounding.map((n) => n.id)));
+      const nx = shiftNotes.find((n) => hands.includes(n.hand) && n.start > beat - 0.05 && n.start < beat + 2.5);
+      const msg = nx ? '✋ Az sonra ' + shiftText(nx) : 'Çalıyor · ölçü ' + score.measures[NO.measureIndexAt(score, beat)].number;
+      if (msg !== lastStatus) { lastStatus = msg; $('dockStatus').textContent = msg; }
     }
     raf = requestAnimationFrame(frame);
   }
@@ -457,7 +537,15 @@
     } else {
       for (const h of hands) {
         const first = notes.find((n) => n.hand === h && n.start >= resumeBeat - 1e-6);
-        if (first) list.push(...notes.filter((n) => n.hand === h && Math.abs(n.start - first.start) < 1e-6));
+        if (!first) continue;
+        const firsts = notes.filter((n) => n.hand === h && Math.abs(n.start - first.start) < 1e-6);
+        const p = posOf.get(first.id);
+        if (p) for (const [f, k] of p.keys) {
+          if (map.has(k.midi)) continue;
+          const isFirst = firsts.some((n) => n.midi === k.midi);
+          map.set(k.midi, { cls: 'pv-' + h + (isFirst ? ' pvf' : ''), finger: S.fingers ? f : '', name: keyName(k.midi) });
+        }
+        list.push(...firsts);
       }
     }
     for (const n of list) if (!map.has(n.midi)) map.set(n.midi, { cls: 'pv-' + n.hand, finger: S.fingers ? n.finger : '', name: NO.noteName(n, S.nameStyle) });
@@ -469,6 +557,7 @@
     keyboard.setHighlights(map);
     if (map.size) keyboard.scrollTo([...map.keys()]);
     renderer.setPlaying(new Set());
+    if (!player.playing && !wait) renderGuide();
   }
 
   function pause() {
@@ -529,6 +618,13 @@
   function showWaitGroup() {
     const g = wait.groups[wait.idx];
     const map = new Map();
+    // elin tamamının durduğu yer (açık renk), basılacak tuşlar yanıp söner
+    for (const n of g.notes) {
+      const p = posOf.get(n.id);
+      if (p) for (const [f, k] of p.keys) if (!k.plays || !g.notes.some((x) => x.midi === k.midi)) {
+        if (!map.has(k.midi)) map.set(k.midi, { cls: 'pv-' + n.hand, finger: S.fingers ? f : '', name: keyName(k.midi) });
+      }
+    }
     for (const n of g.notes) {
       map.set(n.midi, { cls: wait.ok.has(n.midi) ? 'ok' : 'expect-' + n.hand, finger: S.fingers ? n.finger : '', name: NO.noteName(n, S.nameStyle) });
     }
@@ -537,10 +633,11 @@
     renderer.setCursor(g.start, true);
     renderer.setPlaying(new Set(g.notes.map((n) => n.id)));
     const desc = g.notes.slice().reverse().map((n) => {
-      const f = n.finger ? ' (' + HAND_TR[n.hand].toLowerCase() + ', ' + n.finger + ': ' + FINGER_TR[n.finger] + ')' : '';
-      return '<b>' + NO.noteName(n, S.nameStyle, true) + '</b>' + f;
+      const f = n.finger ? HAND_TR[n.hand].toLowerCase() + ', ' + n.finger + '. parmak · ' : HAND_TR[n.hand].toLowerCase() + ' · ';
+      return '<b>' + NO.noteName(n, S.nameStyle) + '</b> <span class="muted">(' + f + esc(NO.Hands.whereShort(n.midi)) + ')</span>';
     }).join(' + ');
-    $('dockStatus').innerHTML = 'Bas: ' + desc;
+    const shifted = g.notes.filter((n) => n.shift);
+    $('dockStatus').innerHTML = (shifted.length ? '<b class="shiftwarn">✋ Elini kaydır!</b> ' : '') + 'Bas: ' + desc;
   }
 
   function advanceWait() {
