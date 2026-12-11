@@ -29,7 +29,7 @@
     for (const k of ['wait', 'other', 'metro', 'names', 'fingers', 'unroll']) if (typeof S[k] !== 'boolean') S[k] = D[k];
   })();
 
-  const APP_VERSION = '16';
+  const APP_VERSION = '17';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -611,6 +611,7 @@
     let idx = groups.findIndex((g) => g.start >= resumeBeat - 1e-6);
     if (idx < 0) idx = 0;
     wait = { groups, idx, ok: new Set(), range: [a, b] };
+    waitSeq++;
     syncControls();
     showWaitGroup();
   }
@@ -645,7 +646,9 @@
     wait.idx++;
     wait.ok = new Set();
     let next = wait.groups[wait.idx];
-    if (S.other && S.hand !== 'both') {
+    waitSeq++;
+    // mikrofon açıkken öteki eli çalma: uygulamanın sesi seni duymasını engeller
+    if (S.other && S.hand !== 'both' && !mic.on) {
       const end = next ? next.start : wait.range[1];
       const t0 = audio.now() + 0.02;
       const other = S.hand === 'R' ? 'L' : 'R';
@@ -691,13 +694,31 @@
 
   /* ---------- mikrofon ---------- */
   let heardTm = 0;
+  let waitSeq = 0;
   const mic = new NO.Mic(audio, (midi) => {
+    // beklenen nota mikrofonda duyuldu
+    if (!wait) return;
     keyboard.flash(midi, 'heardkey');
-    onKeyDown(midi, false, true);
+    const g = wait.groups[wait.idx];
+    if (!g.notes.some((n) => n.midi === midi)) return;
+    wait.ok.add(midi);
+    if (g.notes.every((n) => wait.ok.has(n.midi))) advanceWait();
+    else showWaitGroup();
   }, (midi) => {
-    $('heard').textContent = '♪ ' + NO.midiName(midi, S.nameStyle, score ? score.fifths : 0, true);
+    $('heard').textContent = '♪ Duyduğum: ' + NO.midiName(midi, S.nameStyle, score ? score.fifths : 0, false);
     clearTimeout(heardTm);
-    heardTm = setTimeout(() => ($('heard').textContent = ''), 700);
+    heardTm = setTimeout(() => ($('heard').textContent = ''), 900);
+  }, (midi) => {
+    // yanlış nota
+    keyboard.flash(midi, 'wrong');
+    const nm = NO.midiName(midi, S.nameStyle, score ? score.fifths : 0, false);
+    $('heard').textContent = '✗ ' + nm + ' duydum, o değil';
+    clearTimeout(heardTm);
+    heardTm = setTimeout(() => ($('heard').textContent = ''), 1600);
+  }, () => {
+    if (!wait) return null;
+    const g = wait.groups[wait.idx];
+    return g ? { key: waitSeq, midis: g.notes.filter((n) => !wait.ok.has(n.midi)).map((n) => n.midi).concat([...wait.ok]) } : null;
   });
 
   async function toggleMic() {
@@ -713,7 +734,7 @@
       b.classList.add('on');
       b.textContent = '🎤 Dinliyorum';
       if (!S.wait) { S.wait = true; savePrefs(); syncControls(); }
-      toast('Mikrofon açık. Bekleme modunda ▶ Başla’ya bas ve piyanonda çal.');
+      toast('Mikrofon açık. ▶ Başla’ya bas ve piyanonda çal: doğru notayı duyunca ilerler. Tableti piyanoya yakın koy.');
     } catch (e) {
       toast('Mikrofon açılamadı. Tarayıcıda mikrofon izni ver; Claude linkinde değil, uygulamanın kendi sitesinde çalışır.');
     }
@@ -1048,5 +1069,5 @@
     }, 200);
   });
 
-  NO.app = { openScore, audio, state: S, get notes() { return notes; }, get analysis() { return analysis; } };
+  NO.app = { openScore, audio, mic, state: S, get wait() { return wait; }, get notes() { return notes; }, get analysis() { return analysis; } };
 })(window.NO = window.NO || {});
