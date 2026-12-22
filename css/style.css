@@ -259,8 +259,17 @@ button.small { min-height: 32px; padding: 0.25em 0.7em; font-size: 0.85rem; }
 .dock-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 12px; max-width: 1200px; margin: 0 auto; min-height: 44px; }
 .dock-bar b { color: var(--accent); }
 .dock-btns { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
-.heard { font-weight: 800; color: var(--ok); min-width: 0; }
-#btnMic.on { background: var(--ok); color: #fff; border-color: transparent; }
+.micbar { display: none; align-items: center; gap: 10px; padding: 2px 12px 6px; max-width: 1200px; margin: 0 auto; }
+body.mic-on .micbar { display: flex; }
+.micbar .meter { flex: 0 0 90px; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.micbar .meter i { display: block; height: 100%; background: var(--ok); transform: scaleX(0); transform-origin: left; }
+.micbar select { min-height: 36px; }
+.heard { flex: 1 1 auto; min-width: 0; font-weight: 800; font-size: 1.05rem; color: var(--ok); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.heard.idle { opacity: 0.7; font-weight: 600; }
+.heard.bad { color: var(--hard-ink); }
+@media (max-width: 600px) { .dock-btns { flex-shrink: 1; } .micbar label { font-size: 0; } .micbar .meter { flex-basis: 50px; } .micbar select { font-size: 0.85rem; padding-left: 6px; } }
+.mictop { background: var(--ok); color: #fff; border-color: transparent; }
+body.mic-on #btnMic { background: var(--ok); color: #fff; border-color: transparent; }
 .keyboard { overflow-x: auto; overflow-y: hidden; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); -webkit-overflow-scrolling: touch; }
 .kb-inner { position: relative; height: 130px; max-width: 1400px; margin: 0 auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .key { position: absolute; top: 0; border-radius: 0 0 6px 6px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }

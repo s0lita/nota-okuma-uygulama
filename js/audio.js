@@ -67,7 +67,9 @@
 
     /* Çalıcının sıraya koyduğu sesleri hemen sustur (Durdur'a basınca uzun notalar çalmaya devam etmesin) */
     silence() {
-      if (!this.voices || !this.ctx) return;
+      if (!this.ctx) return;
+      this.busyUntil = Math.min(this.busyUntil || 0, this.ctx.currentTime + 0.4); // mikrofon hemen dinlemeye dönsün
+      if (!this.voices) return;
       const t = this.ctx.currentTime;
       for (const v of this.voices) {
         try {
@@ -156,6 +158,12 @@
       o.stop(when + 0.06);
     }
 
+    latency() {
+      const c = this.ctx;
+      if (!c) return 0;
+      return Math.min(0.4, Math.max(0, c.outputLatency || c.baseLatency || 0));
+    }
+
     now() {
       return this.ctx ? this.ctx.currentTime : 0;
     }
@@ -227,7 +235,7 @@
           this.tickIdx = this.firstTick(o.loop[0]);
           continue;
         }
-        if (a.now() >= tEnd + 0.2) {
+        if (a.now() >= tEnd + 0.2 + a.latency()) {
           this.stop();
           if (o.onEnd) o.onEnd();
         }
@@ -237,7 +245,8 @@
 
     currentBeat() {
       if (!this.playing) return null;
-      const now = this.audio.now();
+      // tabletlerde ses hoparlörden gecikmeli çıkar: imleç duyulan sesle aynı yerde olsun
+      const now = this.audio.now() - this.audio.latency();
       let seg = this.segments[0];
       for (const s of this.segments) if (s.t <= now) seg = s;
       if (now < seg.t) return seg.beat;

@@ -12,7 +12,7 @@
   };
 
   const S = Object.assign({
-    level: 'easy', hand: 'both', tempoPct: 70, wait: false, other: true, metro: false,
+    level: 'easy', hand: 'both', tempoPct: 70, micStrict: 'normal', wait: false, other: true, metro: false,
     names: true, fingers: true, nameStyle: 'solfege', unroll: true, kbSize: '88',
   }, store.get('kn-prefs', {}));
   S.selection = null;
@@ -26,10 +26,11 @@
     if (!['solfege', 'letter'].includes(S.nameStyle)) S.nameStyle = D.nameStyle;
     S.kbSize = String(S.kbSize);
     if (!['49', '61', '76', '88', 'auto'].includes(S.kbSize)) S.kbSize = D.kbSize;
+    if (!['easy', 'normal', 'strict'].includes(S.micStrict)) S.micStrict = 'normal';
     for (const k of ['wait', 'other', 'metro', 'names', 'fingers', 'unroll']) if (typeof S[k] !== 'boolean') S[k] = D[k];
   })();
 
-  const APP_VERSION = '17';
+  const APP_VERSION = '18';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -222,8 +223,8 @@
   }
 
   audio.onProgress = (done, total, failed) => {
-    if (done < total) { $('heard').textContent = 'Piyano sesi yükleniyor ' + Math.round((done / total) * 100) + '%'; return; }
-    $('heard').textContent = '';
+    if (done < total) { $('loadInfo').textContent = 'Piyano sesi yükleniyor ' + Math.round((done / total) * 100) + '%'; return; }
+    $('loadInfo').textContent = '';
     if (failed >= total) toast('Gerçek piyano sesi yüklenemedi, basit ses kullanılıyor. İnternet bağlantını kontrol et.');
     else toast('Gerçek piyano sesi hazır 🎹');
   };
@@ -641,7 +642,7 @@
     $('dockStatus').innerHTML = (shifted.length ? '<b class="shiftwarn">✋ Elini kaydır!</b> ' : '') + 'Bas: ' + desc;
   }
 
-  function advanceWait() {
+  function advanceWait(quiet) {
     const prev = wait.groups[wait.idx];
     wait.idx++;
     wait.ok = new Set();
@@ -671,74 +672,144 @@
         return;
       }
     }
-    showWaitGroup();
+    if (!quiet) showWaitGroup();
   }
 
   /* ---------- tuş girişi ---------- */
-  function onKeyDown(midi, local, fromMic) {
+  function onKeyDown(midi, local) {
     if (local) audio.note(midi, audio.now(), 0.5, 0.9);
     if (!wait) return;
     const g = wait.groups[wait.idx];
-    let hit = g.notes.find((n) => n.midi === midi);
-    // mikrofon oktavı karıştırabilir; akorlarda tek ses duyar: daha hoşgörülü ol
-    if (!hit && fromMic) hit = g.notes.find((n) => (n.midi - midi) % 12 === 0 && Math.abs(n.midi - midi) <= 12);
-    if (hit) {
-      if (fromMic) g.notes.forEach((n) => wait.ok.add(n.midi));
-      wait.ok.add(hit.midi);
+    if (g.notes.some((n) => n.midi === midi)) {
+      wait.ok.add(midi);
       if (g.notes.every((n) => wait.ok.has(n.midi))) advanceWait();
       else showWaitGroup();
-    } else if (!fromMic) {
-      keyboard.flash(midi, 'wrong');
-    }
+    } else keyboard.flash(midi, 'wrong');
   }
 
   /* ---------- mikrofon ---------- */
   let heardTm = 0;
   let waitSeq = 0;
-  const mic = new NO.Mic(audio, (midi) => {
-    // beklenen nota mikrofonda duyuldu
-    if (!wait) return;
-    keyboard.flash(midi, 'heardkey');
-    const g = wait.groups[wait.idx];
-    if (!g.notes.some((n) => n.midi === midi)) return;
-    wait.ok.add(midi);
-    if (g.notes.every((n) => wait.ok.has(n.midi))) advanceWait();
-    else showWaitGroup();
-  }, (midi) => {
-    $('heard').textContent = '♪ Duyduğum: ' + NO.midiName(midi, S.nameStyle, score ? score.fifths : 0, false);
+  const nameOf = (m) => NO.midiName(m, S.nameStyle, score ? score.fifths : 0, false);
+  function heardText(t, cls, ms) {
+    const h = $('heard');
+    h.textContent = t;
+    h.className = 'heard ' + (cls || '');
     clearTimeout(heardTm);
-    heardTm = setTimeout(() => ($('heard').textContent = ''), 900);
-  }, (midi) => {
-    // yanlış nota
-    keyboard.flash(midi, 'wrong');
-    const nm = NO.midiName(midi, S.nameStyle, score ? score.fifths : 0, false);
-    $('heard').textContent = '✗ ' + nm + ' duydum, o değil';
-    clearTimeout(heardTm);
-    heardTm = setTimeout(() => ($('heard').textContent = ''), 1600);
-  }, () => {
-    if (!wait) return null;
-    const g = wait.groups[wait.idx];
-    return g ? { key: waitSeq, midis: g.notes.filter((n) => !wait.ok.has(n.midi)).map((n) => n.midi).concat([...wait.ok]) } : null;
+    heardTm = setTimeout(() => { h.textContent = mic.on ? 'Dinliyorum…' : ''; h.className = 'heard idle'; }, ms || 1200);
+  }
+  const mic = new NO.Mic(audio, {
+    // beklenen nota duyuldu
+    onHit(midi) {
+      if (!wait) return;
+      const g = wait.groups[wait.idx];
+      if (!g.notes.some((n) => n.midi === midi)) return;
+      wait.ok.add(midi);
+      if (g.notes.every((n) => wait.ok.has(n.midi))) advanceWait();
+      else showWaitGroup();
+      keyboard.flash(midi, 'heardkey');
+    },
+    onHear(midis) {
+      heardText((wait ? '✓ ' : '♪ ') + midis.map(nameOf).join(' + '), wait ? 'good' : '');
+      if (!wait) midis.forEach((m) => keyboard.flash(m, 'heardkey'));
+    },
+    onWrong(midi) {
+      keyboard.flash(midi, 'wrong');
+      heardText('✗ ' + nameOf(midi) + ' duydum, o değil', 'bad', 1800);
+    },
+    // çalan kişi bir notayı kaçırıp devam etti: arkasından yetiş
+    onSkip(n) {
+      for (let i = 0; i < n && wait; i++) { advanceWait(true); if (wait && wait.idx === 0) break; }
+      if (wait) showWaitGroup();
+      heardText('⏩ Sana yetiştim', 'good');
+    },
+    getExpected() {
+      if (!wait) return null;
+      const G = wait.groups, i = wait.idx, u = (g) => [...new Set(g.notes.map((n) => n.midi))];
+      if (!G[i]) return null;
+      if (wait.seq !== waitSeq) {
+        wait.seq = waitSeq;
+        wait.exp = { key: waitSeq, midis: u(G[i]), prev: i ? u(G[i - 1]) : [], next: G.slice(i + 1, i + 61).map(u) };
+      }
+      wait.exp.ok = wait.ok;
+      return wait.exp;
+    },
+    onLost() { stopMic(); toast('Mikrofon kapandı. Tekrar açmak için 🎤 düğmesine bas.'); },
   });
 
+  let micRaf = 0, micHint = 0;
+  function micMeter() {
+    if (!mic.on) return;
+    // kısık sesler de görünsün diye desibel ölçeği
+    const db = 20 * Math.log10(mic.level + 1e-5);
+    $('micLevel').style.transform = 'scaleX(' + Math.max(0, Math.min(1, (db + 66) / 60)).toFixed(3) + ')';
+    if (!micHint && Date.now() - mic.startedAt > 6000 && mic.peak < 0.0006) {
+      micHint = 1;
+      heardText('Mikrofondan hiç ses gelmiyor', 'bad', 6000);
+      toast('Mikrofondan ses gelmiyor. Klavyenin sesi kulaklıktan değil hoparlörden çıkmalı; başka uygulama mikrofonu kullanıyorsa kapat.');
+    }
+    micRaf = requestAnimationFrame(micMeter);
+  }
+
+  function stopMic() {
+    mic.stop();
+    cancelAnimationFrame(micRaf);
+    document.body.classList.remove('mic-on');
+    $('btnMic').textContent = '🎤 Piyanomu dinle';
+    $('btnMicTop').textContent = '🎤 Ben çalayım, takip et';
+    $('heard').textContent = '';
+    fitDock();
+  }
+
+  let micBusy = false;
   async function toggleMic() {
-    const b = $('btnMic');
+    if (micBusy) return;
     if (mic.on) {
-      mic.stop();
-      b.classList.remove('on');
-      b.textContent = '🎤 Mikrofonla dinle';
+      stopMic();
+      if (wait) pause();
       return;
     }
+    micBusy = true;
     try {
-      await mic.start();
-      b.classList.add('on');
-      b.textContent = '🎤 Dinliyorum';
+      if (player.playing) pause();
+      mic.setStrict(S.micStrict);
+      if (!(await mic.start())) return;
+      micHint = 0;
+      document.body.classList.add('mic-on');
+      $('btnMic').textContent = '🎤 Dinlemeyi kapat';
+      $('btnMicTop').textContent = '🎤 Dinlemeyi kapat';
       if (!S.wait) { S.wait = true; savePrefs(); syncControls(); }
-      toast('Mikrofon açık. ▶ Başla’ya bas ve piyanonda çal: doğru notayı duyunca ilerler. Tableti piyanoya yakın koy.');
+      heardText('Dinliyorum…', 'idle');
+      micMeter();
+      if (!wait) { audio.silence(); startWait(); }
+      fitDock();
+      toast('Dinliyorum! Yanan tuşları kendi piyanonda çal, nota sen çaldıkça ilerler.');
     } catch (e) {
-      toast('Mikrofon açılamadı. Tarayıcıda mikrofon izni ver; Claude linkinde değil, uygulamanın kendi sitesinde çalışır.');
-    }
+      stopMic();
+      toast(e && e.name === 'NotAllowedError' ? 'Mikrofon izni kapalı. Tarayıcının adres çubuğundaki kilit simgesinden mikrofona izin ver, sonra sayfayı yenile.'
+        : e && e.name === 'NotReadableError' ? 'Mikrofonu başka bir uygulama kullanıyor. Onu kapatıp tekrar dene.'
+          : 'Mikrofon açılamadı. Uygulamanın kendi sitesinde (Claude linkinde değil) Chrome ya da Safari ile dene.');
+    } finally { micBusy = false; }
   }
+
+  /* Piyano çalarken ekrana dokunulmaz: tablet uyumasın */
+  let lock = null;
+  async function keepAwake() {
+    const want = (mic.on || player.playing || !!wait) && !document.hidden;
+    try {
+      if (want && !lock && navigator.wakeLock) {
+        lock = await navigator.wakeLock.request('screen');
+        lock.addEventListener('release', () => { lock = null; });
+      } else if (!want && lock) { const l = lock; lock = null; await l.release(); }
+    } catch (e) { lock = null; }
+  }
+  setInterval(keepAwake, 3000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    if (mic.on || player.playing) audio.ensure();
+    if (mic.on && !mic.alive()) { stopMic(); toast('Mikrofon kapandı. Tekrar açmak için 🎤 düğmesine bas.'); }
+    keepAwake();
+  });
 
   function onKeyUp() {}
 
@@ -1028,6 +1099,9 @@
   $('btnRestart').onclick = restart;
   $('btnMidi').onclick = connectMidi;
   $('btnMic').onclick = toggleMic;
+  $('btnMicTop').onclick = toggleMic;
+  $('micStrict').value = S.micStrict;
+  $('micStrict').onchange = (e) => { S.micStrict = e.target.value; savePrefs(); mic.setStrict(S.micStrict); };
 
   const toggles = { optWait: 'wait', optOther: 'other', optMetro: 'metro', optNames: 'names', optFingers: 'fingers' };
   for (const id in toggles) {

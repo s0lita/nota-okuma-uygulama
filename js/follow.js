@@ -1,0 +1,105 @@
+/* Takipçi: Kulak'ın (ear.js) duyduklarını şarkıyla eşleştirir.
+   - Beklenen notaların hepsi duyulunca ilerler; akorda notalar art arda da gelebilir.
+   - Her tuş vuruşu bir notayı bir kez sayar (aynı nota iki kez yazılıysa iki kez basılmalı).
+   - Çalan kişi bir notayı atlayıp devam ettiyse arkasından yetişir (senkron).
+   getExpected(): {key, midis (grubun tümü), ok (duyulanlar), next: [[..],[..]]} | null */
+(function (NO) {
+  'use strict';
+
+  class Follower {
+    constructor(sr, cb, opts) {
+      this.ear = new NO.Ear(sr, opts);
+      this.cb = cb; // onHit(midi), onHear([midi]), onWrong(midi), onSkip(n), getExpected()
+      this.strict = 'normal';
+      this.key = undefined;
+      this.recent = new Map(); // nota -> en son sayıldığı vuruşun zamanı (örnek)
+      this.reset();
+    }
+
+    reset() { this.ahead = []; this.lost = 0; }
+
+    push(chunk) {
+      for (const e of this.ear.push(chunk)) if (e.type === 'look') this.look(e);
+    }
+
+    /* Bu vuruşta m notasına gerçekten yeni basıldığına güven (gerçek piyano kayıtlarıyla ayarlandı).
+       Az önce çalınan nota yeniden sayılacaksa daha kesin kanıt ister: çınlama ikinci vuruş sanılmasın. */
+    sure(on, sp, m, add) {
+      const r = sp.rise(m);
+      const c = 0.29 * Math.max(-6, Math.min(30, r.up)) + 30 * Math.min(0.5, on.strength) + 0.02 * Math.max(-30, r.rel) - 3.6 - (r.leak > 5 ? 3 : 0);
+      const t = this.recent.get(m), again = t != null && on.at - t.at < 2.5 * this.ear.sr;
+      if (again && (on.at - t.at < 0.09 * this.ear.sr || on.at < t.end + 0.04 * this.ear.sr)) return false; // o vuruşta zaten sayıldı
+      const base = this.strict === 'strict' ? 0.7 : this.strict === 'easy' ? -0.5 : 0;
+      return c > base + (again ? 2 : 0) + (add || 0);
+    }
+
+    count(on, m) { on.used.add(m); this.recent.set(m, { at: on.at, end: on.end != null ? on.end : this.ear.n }); }
+
+    look(e) {
+      const on = e.onset, sp = e.spec, cb = this.cb;
+      let exp = cb.getExpected ? cb.getExpected() : null;
+      if (!exp) {
+        if (e.age > 0.17 && !on.told && on.strength > 0.05) { const h = sp.solve([], 4).filter((x) => x.rel > 0.4 && this.sure(on, sp, x.midi, 0.5)).map((x) => x.midi); if (h.length) { on.told = true; h.forEach((m) => this.count(on, m)); cb.onHear(h); } }
+        return;
+      }
+      if (exp.key !== this.key) { this.key = exp.key; this.reset(); }
+      const need = exp.midis.filter((m) => !exp.ok.has(m) && !on.used.has(m));
+      const all = new Set(exp.midis);
+      // bu vuruş önceki grubu tamamladıysa: onun notaları da hesaba katılır (harmonikleri yeni nota sanılmasın), daha kesin kanıt istenir
+      const old = on.key != null && on.key !== exp.key, ctx = old ? [...new Set([...exp.midis, ...on.used])] : exp.midis;
+      const hits = need.length ? sp.check(ctx).filter((m) => need.includes(m) && this.sure(on, sp, m, old ? 2 : 0) && !(old && [...on.used].some((u) => [12, 19, 24, 28, 31].includes(m - u)))) : [];
+      if (hits.length) on.key = exp.key;
+      for (const m of hits) { this.count(on, m); on.hit = true; this.ear.learn(sp, m); }
+      if (hits.length) cb.onHear(hits);
+      // akor: çoğu kesin duyulduysa kalanı gevşek kanıtla da kabul et
+      const n = all.size, sure = exp.midis.filter((m) => exp.ok.has(m) || hits.includes(m));
+      const rest = exp.midis.filter((m) => !sure.includes(m));
+      const extra = [];
+      if (rest.length && sure.length && this.strict !== 'strict' && (on.hit || sure.length)) {
+        for (const m of rest) if (!on.used.has(m) && on.hit && sp.weak(m) && this.sure(on, sp, m, -0.5)) extra.push(m);
+        const left = rest.length - extra.length;
+        const okLeft = this.strict === 'easy' ? Math.floor(n / 2) : n >= 4 ? 1 : 0;
+        if (left <= okLeft && (left === 0 || e.age > 0.2)) { for (const m of rest) if (!extra.includes(m)) extra.push(m); }
+        else extra.length = 0;
+      }
+      for (const m of hits.concat(extra)) { this.count(on, m); cb.onHit(m); }
+      if (hits.length || extra.length) return;
+      if (on.hit) return;
+
+      // atlama: çalan devam ettiyse yetiş. Art arda vuruşlar sıradaki gruplara art arda uyuyorsa oraya geçilir.
+      const nx = exp.next || [];
+      if (nx.length && e.age > 0.13 && on.strength > 0.07) {
+        const half = sure.length >= n / 2 && sure.length > 0;
+        if (on.strength > 0.06 && this.lostId !== on.id) { this.lostId = on.id; this.lost++; }
+        const reach = Math.min(nx.length, this.lost >= 10 ? 60 : this.lost >= 4 ? 18 : 5);
+        let free = null; // uzun süre bulamadıysa daha ileriye bak
+        for (let j = 0; j < reach; j++) {
+          const g = nx[j];
+          if (same(g, exp.midis) || g.some((m) => on.used.has(m))) continue;
+          if (j >= 5) {
+            // uzaktaki gruplar için tek serbest çözüm yeter (hızlı eleme)
+            free = free || new Set(sp.solve([], 6).map((x) => x.midi));
+            if (g.filter((m) => free.has(m)).length < g.length * 0.75) continue;
+          }
+          if (sp.check(g).filter((m) => this.sure(on, sp, m, 1.5)).length < Math.max(1, Math.ceil(g.length * 0.75))) continue;
+          let run = 1;
+          for (const h of this.ahead) if (h.id < on.id && (on.at > h.end - 0.03 * this.ear.sr || (h.str > 0.12 && on.strength > 0.12 && on.at - h.at > 0.07 * this.ear.sr)) && h.j < j && h.j >= j - 2) run = Math.max(run, h.run + 1);
+          if (run >= (j <= 2 ? 2 : j <= 6 ? 3 : 4) || (j === 0 && half)) { g.forEach((m) => this.count(on, m)); on.hit = true; cb.onSkip(j + 2); return; }
+          const old = this.ahead.find((h) => h.id === on.id && h.j === j);
+          if (old) old.run = Math.max(old.run, run); else this.ahead.push({ id: on.id, at: on.at, str: on.strength, end: on.end != null ? on.end : this.ear.n, j, run });
+        }
+        if (this.ahead.length > 80) this.ahead.splice(0, 30);
+      }
+      // yanlış nota: vuruş belirgin, beklenen hiçbir şey yok, aynı perde iki bakışta da en güçlü
+      if (on.strength > 0.06 && e.age > 0.16 && !on.wrong) {
+        const top = sp.solve([], 1)[0];
+        if (top && top.midi === on.top && this.sure(on, sp, top.midi, 1.5) && !all.has(top.midi) && !(exp.prev || []).includes(top.midi) && ![12, 19, 24].some((d) => all.has(top.midi - d) || all.has(top.midi + d) && exp.ok.has(top.midi + d))) {
+          if (++on.topN >= 2) { on.wrong = true; cb.onWrong(top.midi); }
+        } else { on.top = top ? top.midi : null; on.topN = 0; }
+      }
+    }
+  }
+
+  const same = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  NO.Follower = Follower;
+})(typeof window !== 'undefined' ? (window.NO = window.NO || {}) : (globalThis.NO = globalThis.NO || {}));
