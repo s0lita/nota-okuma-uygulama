@@ -28,9 +28,9 @@
         let pos = measures[i].start;
         for (const tok of bar.trim().split(/\s+/)) {
           if (!tok) continue;
-          const [names, d] = tok.split(':');
+          const [names, d, fx] = tok.split(':');
           const dur = parseFloat(d);
-          if (names !== 'r') for (const nm of names.split('+')) notes.push(Object.assign(pitch(nm), { start: pos, dur, hand }));
+          if (names !== 'r') names.split('+').forEach((nm, k) => notes.push(Object.assign(pitch(nm), { start: pos, dur, hand, fix: fx ? +fx.split('+')[k] || 0 : 0 })));
           pos += dur;
         }
       });
@@ -115,11 +115,11 @@
         R: [
           'E5:0.25 D#5:0.25',
           'E5:0.25 D#5:0.25 E5:0.25 B4:0.25 D5:0.25 C5:0.25',
-          'A4:0.5 r:0.25 C4:0.25 E4:0.25 A4:0.25',
+          'A4:0.5:1 r:0.25 C4:0.25:1 E4:0.25:2 A4:0.25:4',
           'B4:0.5 r:0.25 E4:0.25 G#4:0.25 B4:0.25',
           'C5:0.5 r:0.25 E4:0.25 E5:0.25 D#5:0.25',
           'E5:0.25 D#5:0.25 E5:0.25 B4:0.25 D5:0.25 C5:0.25',
-          'A4:0.5 r:0.25 C4:0.25 E4:0.25 A4:0.25',
+          'A4:0.5:1 r:0.25 C4:0.25:1 E4:0.25:2 A4:0.25:4',
           'B4:0.5 r:0.25 E4:0.25 C5:0.25 B4:0.25',
           'A4:1.5',
         ],
@@ -127,16 +127,59 @@
           'r:0.5',
           'r:1.5',
           'A2:0.25 E3:0.25 A3:0.25 r:0.75',
-          'E2:0.25 E3:0.25 G#3:0.25 r:0.75',
+          'E2:0.25:5 E3:0.25:1 G#3:0.25:2 r:0.75',
           'A2:0.25 E3:0.25 A3:0.25 r:0.75',
           'r:1.5',
           'A2:0.25 E3:0.25 A3:0.25 r:0.75',
-          'E2:0.25 E3:0.25 G#3:0.25 r:0.75',
+          'E2:0.25:5 E3:0.25:1 G#3:0.25:2 r:0.75',
           'A2:0.25 E3:0.25 A3:0.25 r:0.75',
         ],
       }),
     },
   ];
+
+  /* Isınma: parmakları alıştırır, başparmak geçişini öğretir */
+  NO.WARM = [
+    {
+      id: 'w5', title: 'Beş parmak', level: 'Isınma', desc: 'Her parmak bir tuş: Do Re Mi Fa Sol. Önce sağ, sonra sol, sonra birlikte.',
+      make: () => build({
+        title: 'Beş parmak', tempo: 80,
+        R: ['C4:1:1 D4:1:2 E4:1:3 F4:1:4', 'G4:1:5 F4:1:4 E4:1:3 D4:1:2', 'C4:1:1 E4:1:3 D4:1:2 F4:1:4', 'E4:1:3 G4:1:5 C4:2:1'],
+        L: ['C3:1:5 D3:1:4 E3:1:3 F3:1:2', 'G3:1:1 F3:1:2 E3:1:3 D3:1:4', 'C3:1:5 E3:1:3 D3:1:4 F3:1:2', 'E3:1:3 G3:1:1 C3:2:5'],
+      }),
+    },
+    {
+      id: 'wg', title: 'Do majör gamı', level: 'Isınma', desc: 'Sekiz nota, beş parmak: başparmağı alttan geçirmeyi öğretir. Parmak numaralarına uy.',
+      make: () => build({
+        title: 'Do majör gamı', tempo: 70,
+        R: ['C4:1:1 D4:1:2 E4:1:3 F4:1:1', 'G4:1:2 A4:1:3 B4:1:4 C5:1:5', 'C5:1:5 B4:1:4 A4:1:3 G4:1:2', 'F4:1:1 E4:1:3 D4:1:2 C4:1:1'],
+        L: ['C3:1:5 D3:1:4 E3:1:3 F3:1:2', 'G3:1:1 A3:1:3 B3:1:2 C4:1:1', 'C4:1:1 B3:1:2 A3:1:3 G3:1:1', 'F3:1:2 E3:1:3 D3:1:4 C3:1:5'],
+      }),
+    },
+    {
+      id: 'wa', title: 'İlk akorlar', level: 'Isınma', desc: 'Do, Fa ve Sol akorları. Üç tuşa aynı anda basmayı öğretir; birçok şarkı bu üçüyle çalınır.',
+      make: () => build({
+        title: 'İlk akorlar', tempo: 70,
+        R: ['C4+E4+G4:2:1+3+5 C4+E4+G4:2:1+3+5', 'C4+F4+A4:2:1+3+5 C4+F4+A4:2:1+3+5', 'B3+D4+G4:2:1+2+5 B3+D4+G4:2:1+2+5', 'C4+E4+G4:4:1+3+5'],
+        L: ['C3:4:5', 'F3:4:2', 'G3:4:1', 'C3:4:5'],
+      }),
+    },
+  ];
+
+  /* Nota bul: rastgele notalar; adları gizlidir, okuyup basman gerekir */
+  NO.quiz = function (kind) {
+    const POOL = { R: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'], L: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3'] };
+    const R = [], L = [];
+    let last = '';
+    for (let i = 0; i < 12; i++) {
+      const h = kind === 'both' ? (Math.random() < 0.5 ? 'R' : 'L') : kind;
+      const p = POOL[h].filter((x) => x !== last);
+      last = p[Math.floor(Math.random() * p.length)];
+      (h === 'R' ? R : L).push(last + ':1'); (h === 'R' ? L : R).push('r:1');
+    }
+    const bars = (a) => [0, 4, 8].map((i) => a.slice(i, i + 4).join(' '));
+    return build({ title: 'Nota bul', tempo: 60, R: bars(R), L: bars(L) });
+  };
 
   NO.buildSong = build;
 })(window.NO = window.NO || {});

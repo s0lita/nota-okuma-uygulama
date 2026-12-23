@@ -249,9 +249,13 @@
       c.textAlign = 'center';
       if (this.opts.names) ord.slice(0, 4).forEach((n, k) => {
         const t = NO.noteName(n, this.opts.style), y = (L.ny + k * 1.55) * g, fs = Math.max(11, 1.3 * g);
+        // hangi Do: küçük numara (Do₄ = Orta Do)
+        const o = this.opts.oct === 'all' || (this.opts.oct === 'on' && n.midi % 12 === 0) ? String(n.octave) : '';
         c.font = '700 ' + fs + 'px system-ui, sans-serif';
-        if (NO.isBlack(n.midi)) { const w = c.measureText(t).width + 0.7 * g; c.fillStyle = COL.ink; rr(c, x - w / 2, y - fs * 0.92, w, fs * 1.2, fs * 0.3); c.fill(); c.fillStyle = '#fff'; } else c.fillStyle = colOf(n);
-        c.fillText(t, x, y);
+        const tw = c.measureText(t).width, ow = o ? fs * 0.5 : 0;
+        const put = () => { c.textAlign = 'left'; c.fillText(t, x - (tw + ow) / 2, y); if (o) { c.font = '700 ' + fs * 0.74 + 'px system-ui, sans-serif'; c.fillText(o, x - (tw + ow) / 2 + tw + fs * 0.05, y + fs * 0.16); } c.textAlign = 'center'; };
+        if (NO.isBlack(n.midi)) { const w = tw + ow + 0.7 * g; c.fillStyle = COL.ink; rr(c, x - w / 2, y - fs * 0.92, w, fs * 1.2, fs * 0.3); c.fill(); c.fillStyle = '#fff'; } else c.fillStyle = colOf(n);
+        put();
       });
       if (this.opts.fingers) ord.slice(0, 4).forEach((n, k, a) => {
         if (!n.finger) return;

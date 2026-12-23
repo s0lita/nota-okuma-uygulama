@@ -32,7 +32,7 @@
       const wh = []; for (let m = lo; m <= hi; m++) if (W(m)) wh.push(m);
       const u = 100 / wh.length; let i = 0, html = '';
       for (let m = lo; m <= hi; m++) {
-        if (W(m)) { html += `<div class="k w${m === 60 ? ' mc' : ''}" data-m="${m}" style="left:${i * u}%;width:${u}%"><b></b><i>${m === 60 ? 'Orta ' : ''}${NO.midiName(m, this.style, 0)}</i></div>`; i++; }
+        if (W(m)) { html += `<div class="k w${m === 60 ? ' mc' : ''}" data-m="${m}" style="left:${i * u}%;width:${u}%"><b></b><i>${m === 60 ? 'Orta ' : ''}${NO.midiName(m, this.style, 0)}${m % 12 === 0 && this.oct ? '&nbsp;' + NO.Hands.doNo(m) : ''}</i></div>`; i++; }
       }
       i = 0;
       for (let m = lo; m <= hi; m++) { if (W(m)) i++; else html += `<div class="k b" data-m="${m}" style="left:${(i - 0.31) * u}%;width:${0.62 * u}%"><b></b></div>`; }
@@ -50,7 +50,7 @@
         if (W(m)) s += `<rect data-m="${m}" x="${pos.get(m) * 10 + 0.5}" y="0" width="9" height="20" class="sw${m === 60 ? ' mc' : ''}"/>`; else b += `<rect data-m="${m}" x="${pos.get(m - 1) * 10 + 7}" y="0" width="6" height="12" class="sb"/>`;
       }
       const a = pos.get(Math.max(LO, this.lo)) * 10, z = (pos.get(Math.min(HI, this.hi)) + 1) * 10;
-      this.strip.innerHTML = `<svg viewBox="0 0 ${n * 10} 21" preserveAspectRatio="none" role="img" aria-label="Klavyenin tamamı; sarı tuş Orta Do">${s}${b}<rect x="${a + 0.7}" y="0.7" width="${z - a - 1.4}" height="19.6" class="win"/></svg>`;
+      this.strip.innerHTML = `<svg viewBox="0 0 ${n * 10} 21" preserveAspectRatio="none" role="img" aria-label="Klavyenin tamamı; sarı tuş Orta Do">${s}${b}<rect x="${a + 0.7}" y="0.7" width="${z - a - 1.4}" height="19.6" class="win"/></svg>` + (this.oct ? '<div class="dos">' + [...pos.keys()].filter((m) => m % 12 === 0).map((m) => `<span${m === 60 ? ' class="mc"' : ''} style="left:${((pos.get(m) + 0.5) / n) * 100}%">${m === 60 ? 'Orta ' : ''}${this.style === 'letter' ? 'C' : 'Do'} ${NO.Hands.doNo(m)}</span>`).join('') + '</div>' : '');
       this.sk = new Map([...this.strip.querySelectorAll('[data-m]')].map((e) => [+e.dataset.m, e]));
     }
 

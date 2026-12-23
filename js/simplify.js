@@ -74,6 +74,8 @@
       if (level === 'medium') out = lineReduce(R, 'R', 0.5, score).concat(lineReduce(L, 'L', 1, score));
       else out = lineReduce(R, 'R', 1, score).concat(bassReduce(L, score));
     }
+    // azaltılmış nota dizisinde dosyadaki parmaklar artık geçerli değildir
+    for (const h of ['R', 'L']) if (out.filter((n) => n.hand === h).length !== score.notes.filter((n) => n.hand === h).length) out.forEach((n) => { if (n.hand === h) n.fix = 0; });
     out.sort((a, b) => a.start - b.start || a.midi - b.midi);
     out.forEach((n, i) => (n.id = i));
     return out;

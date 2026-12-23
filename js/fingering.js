@@ -1,149 +1,131 @@
-/* Otomatik parmak numarası önerisi (1 = başparmak, 5 = serçe parmak) */
+/* Parmak numaraları (1 = başparmak, 5 = serçe).
+   Her basış için olası bütün parmaklar denenir, şarkının tamamında elin en rahat ettiği sıra seçilir.
+   Kurallar: el yerinde kalsın; parmaklar birbirinin üstünden atlamasın (yalnız başparmak alttan geçebilir);
+   akor tek elle tutulabilsin; başparmak ve serçe mümkünse siyah tuşa gelmesin. */
 (function (NO) {
   'use strict';
 
-  // [rahat en az, rahat en çok, zorlanarak en çok] yarım ses — parmak çiftleri için
+  // parmak çifti: [en az, rahat en çok, zorlanarak en çok] yarım ses
   const SPAN = {
-    '1-2': [1, 5, 8], '1-3': [3, 7, 10], '1-4': [5, 9, 12], '1-5': [7, 10, 13],
-    '2-3': [1, 2, 4], '2-4': [3, 4, 6], '2-5': [5, 6, 8],
-    '3-4': [1, 2, 4], '3-5': [3, 4, 6], '4-5': [1, 2, 3],
+    12: [1, 5, 8], 13: [3, 7, 10], 14: [5, 9, 12], 15: [7, 12, 15],
+    23: [1, 2, 4], 24: [3, 4, 6], 25: [5, 7, 9],
+    34: [1, 2, 4], 35: [3, 4, 7], 45: [1, 2, 4],
   };
+  const W = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6];
+  const wpos = (m) => Math.floor(m / 12) * 7 + W[m % 12]; // beyaz tuş cinsinden yer
 
-  // Çok zorlayan bir uzanış ya da parmak geçişi yerine eli kaydırmak hep mümkün: maliyet bundan fazla olmasın
-  function pairCost(f1, p1, f2, p2, hand) {
-    const c = rawPairCost(f1, p1, f2, p2, hand);
-    if (p1 === p2 || (f1 === f2 && Math.abs(p2 - p1) <= 4)) return c;
-    return Math.min(c, 3.2 + Math.abs(p2 - p1) * 0.04);
+  /* aynı anda basılan notalar için bütün parmak seçenekleri. Sol el aynadaki sağ el gibi hesaplanır (perde ters çevrilir). */
+  function options(ms) {
+    const n = ms.length, out = [];
+    (function rec(from, f) {
+      if (f.length === n) { out.push(f.slice()); return; }
+      for (let x = from; x <= 5 - (n - f.length - 1); x++) { f.push(x); rec(x + 1, f); f.pop(); }
+    })(1, []);
+    return out.map((f) => {
+      let c = 0;
+      for (let i = 0; i < n; i++) {
+        const black = ms[i].black;
+        if (black) c += f[i] === 1 ? (n > 1 ? 0.5 : 1.6) : f[i] === 5 ? 0.4 : 0;
+        if (f[i] === 4) c += 0.12;
+        if (n === 1 && f[i] === 5) c += 0.08;
+        for (let j = i + 1; j < n; j++) {
+          const [mn, mx, mc] = SPAN[f[i] * 10 + f[j]], x = ms[j].p - ms[i].p, near = j === i + 1 ? 1 : 0.5;
+          c += near * (x < mn ? (mn - x) * 0.7 : x <= mx ? 0 : x <= mc ? (x - mx) * 0.8 : (mc - mx) * 0.8 + (x - mc) * 4);
+        }
+      }
+      // iki ucu geniş akor 1 ile 5 arasında tutulur
+      if (n > 1 && ms[n - 1].p - ms[0].p >= 7) c += (f[0] - 1 + 5 - f[n - 1]) * 0.8;
+      const pos = f.reduce((s, x, i) => s + ms[i].w - (x - 1), 0) / n; // başparmağın durduğu yer
+      return { f, c, pos };
+    });
   }
 
-  function rawPairCost(f1, p1, f2, p2, hand) {
-    let d = p2 - p1;
-    if (hand === 'L') d = -d;
-    if (d === 0) return f1 === f2 ? 0 : 4; // aynı notada parmak değiştirmek gereksiz
-    if (f1 === f2) return 7 + Math.abs(d) * 0.5;
-    if (Math.abs(d) > 12) return 3; // büyük atlama: el zaten yer değiştirir
-    let a = f1, b = f2, x = d;
-    if (a > b) { a = f2; b = f1; x = -d; }
-    if (x > 0) {
-      const [mn, mx, mc] = SPAN[a + '-' + b];
-      if (x < mn) return (mn - x) * 1.2;
-      if (x <= mx) return 0.1 * Math.abs(x - (mn + mx) / 2);
-      if (x <= mc) return (x - mx) * 1.2;
-      return (mc - mx) * 1.2 + (x - mc) * 3;
+  /* A'dan B'ye geçiş. ioi: iki basış arası süre (vuruş), rest: arada boşluk (vuruş) */
+  function move(a, A, b, B, ioi, rest) {
+    const d = Math.abs(B.pos - A.pos), slow = rest >= 0.5 ? 0.45 : ioi >= 2 ? 0.7 : 1;
+    let c = d < 0.3 ? 0 : (0.45 + 0.5 * Math.min(d, 7)) * slow;
+    let worst = 0;
+    for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) {
+      const f = A.f[i], g = B.f[j], x = b[j].p - a[i].p, X = Math.abs(x);
+      let k = 0;
+      if (x === 0) k = f === g ? 0 : 2.6;
+      else if (f === g) k = a.length + b.length > 2 ? 0.6 : 3.4 * (X <= 2 ? 0.8 : 1) + (b[j].black && !a[i].black ? 1 : 0); // aynı parmak başka tuşa kayar
+      else if ((g - f) * x > 0) {
+        const lo = Math.min(f, g), hi = Math.max(f, g), [mn, mx, mc] = SPAN[lo * 10 + hi];
+        k = X < mn ? Math.min((mn - X) * 0.35, d >= 3 ? 0.4 : 9) : X <= mx ? 0 : X <= mc ? (X - mx) * 0.35 : 1.4; // daha uzağı zaten el taşımadır
+      } else if (a.length === 1 && b.length === 1 && X <= 5 && ((f === 1 && g <= 4 && x < 0) || (g === 1 && f <= 4 && x > 0))) {
+        k = 2.1 + (X <= 2 ? 0.25 * X : 0.7 * X) + (Math.max(f, g) === 4 ? 0.3 : Math.max(f, g) === 2 ? 0.5 : 0) + ((f === 1 ? a[i] : b[j]).black ? 2 : 0) - Math.min(d, 7) * 0.5 * slow; // başparmak geçişi: el akarak yer değiştirir
+      } else k = X > 7 ? 2.5 : 7; // parmaklar çapraz: olmaz
+      worst = Math.max(worst, k * (rest >= 0.5 && k < 7 ? 0.5 : 1) * (f === g && x && ioi >= 1.5 ? 0.6 : 1));
     }
-    // parmak geçişi
-    if (a === 1) {
-      const ax = -x;
-      if (ax <= 5) return 2 + (b >= 4 ? 1.5 : 0) + ax * 0.25;
-      return 6 + ax;
-    }
-    return 9 + Math.abs(x);
+    return c + worst;
   }
 
-  // beyaz tuş cinsinden konum (siyah tuş iki beyazın ortası)
-  const WPOS = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6];
-  const wpos = (m) => Math.floor(m / 12) * 7 + WPOS[m % 12];
-  // bu parmakla bu notaya basınca başparmağın düştüğü yer: elin "pozisyonu"
-  const handPos = (opt, hand) => {
-    let best = null;
-    for (const [m, f] of opt.pairs) if (!best || f < best[1]) best = [m, f];
-    return hand === 'R' ? wpos(best[0]) - (best[1] - 1) : wpos(best[0]) + (best[1] - 1);
-  };
-
-  function nodeCost(f, midi) {
+  /* iki basış önceki notaya dönülüyorsa aynı parmak; el açıkken parmak sırası bozulmasın */
+  function recall(z, Z, b, B) {
     let c = 0;
-    if (NO.isBlack(midi)) {
-      if (f === 1) c += 1.5;
-      if (f === 5) c += 0.5;
+    for (let i = 0; i < z.length; i++) for (let j = 0; j < b.length; j++) {
+      const x = b[j].p - z[i].p, f = Z.f[i], g = B.f[j];
+      if (!x) c += f === g ? 0 : 1.5;
+      else if (f === g) c += Math.abs(x) <= 4 ? 0.3 : 0;
+      else if ((g - f) * x < 0 && f !== 1 && g !== 1) c += 0.6;
     }
-    if (f === 4) c += 0.15;
-    return c;
+    return Math.min(c, 2.5);
   }
 
-  function chordFingers(midis, hand) {
-    const s = midis.slice().sort((a, b) => a - b);
-    const n = s.length;
-    const span = s[n - 1] - s[0];
-    let outer = span >= 7 ? 5 : span >= 5 ? 4 : span >= 3 ? 3 : 2;
-    if (n >= outer) outer = Math.min(5, n);
-    const res = new Map();
-    s.forEach((m, i) => {
-      let f;
-      if (n === 1) f = 1;
-      else {
-        const rel = span ? (m - s[0]) / span : i / (n - 1);
-        f = 1 + Math.round(rel * (outer - 1));
-      }
-      res.set(i, f);
-    });
-    // aynı parmak iki kez kullanılmasın
-    const arr = s.map((m, i) => res.get(i));
-    for (let i = 1; i < arr.length; i++) if (arr[i] <= arr[i - 1]) arr[i] = Math.min(5, arr[i - 1] + 1);
-    for (let i = arr.length - 2; i >= 0; i--) if (arr[i] >= arr[i + 1]) arr[i] = Math.max(1, arr[i + 1] - 1);
-    // sol elde parmak sırası ters: en alttaki nota en büyük numara
-    return s.map((m, i) => [m, hand === 'R' ? arr[i] : outer + 1 - arr[i]]);
-  }
-
-  function fingerHand(notes, hand) {
-    const hn = notes.filter((n) => n.hand === hand).sort((a, b) => a.start - b.start || a.midi - b.midi);
-    if (!hn.length) return;
-    const groups = [];
-    for (const n of hn) {
-      const g = groups[groups.length - 1];
-      if (g && Math.abs(g.start - n.start) < 1e-6) g.notes.push(n);
-      else groups.push({ start: n.start, end: n.start + n.dur, notes: [n] });
-      const last = groups[groups.length - 1];
-      last.end = Math.max(last.end, n.start + n.dur);
+  function hand(notes, h) {
+    const list = notes.filter((n) => n.hand === h).sort((a, b) => a.start - b.start || a.midi - b.midi), gs = [];
+    for (const n of list) {
+      const g = gs[gs.length - 1];
+      if (g && n.start - g.start < 0.04) { g.notes.push(n); g.end = Math.max(g.end, n.start + n.dur); } else gs.push({ start: n.start, end: n.start + n.dur, notes: [n] });
     }
-    // her grup için seçenekler
-    const opts = groups.map((g) => {
-      if (g.notes.length === 1) {
-        const m = g.notes[0].midi;
-        return [1, 2, 3, 4, 5].map((f) => ({ pairs: [[m, f]], cost: nodeCost(f, m) }));
-      }
-      const pairs = chordFingers(g.notes.map((n) => n.midi), hand);
-      return [{ pairs, cost: 0 }];
-    });
-    const trans = (A, B, gap) => {
-      let best = Infinity;
-      for (const [pa, fa] of A.pairs) for (const [pb, fb] of B.pairs) best = Math.min(best, pairCost(fa, pa, fb, pb, hand));
-      best += 0.3 * Math.abs(handPos(A, hand) - handPos(B, hand)); // el gereksiz yere kaymasın
-      return gap >= 1 ? best * 0.35 : gap >= 0.24 ? best * 0.5 : best;
-    };
-    // Viterbi
-    const cost = [opts[0].map((o) => o.cost)];
-    const back = [opts[0].map(() => -1)];
-    for (let i = 1; i < groups.length; i++) {
-      const gap = groups[i].start - groups[i - 1].end;
-      const ci = [], bi = [];
-      opts[i].forEach((o) => {
-        let best = Infinity, arg = 0;
-        opts[i - 1].forEach((po, j) => {
-          const c = cost[i - 1][j] + trans(po, o, gap);
-          if (c < best) { best = c; arg = j; }
-        });
-        ci.push(best + o.cost);
-        bi.push(arg);
-      });
-      cost.push(ci);
-      back.push(bi);
+    if (!gs.length) return;
+    for (const g of gs) {
+      const uniq = [...new Set(g.notes.map((n) => n.midi))].sort((a, b) => (h === 'R' ? a - b : b - a));
+      const use = uniq.length > 5 ? uniq.slice(0, 4).concat(uniq[uniq.length - 1]) : uniq; // 5'ten fazla nota tek elle basılmaz
+      g.ms = use.map((m) => ({ m, p: h === 'R' ? m : -m, w: h === 'R' ? wpos(m) : -wpos(m), black: NO.isBlack(m) }));
+      g.op = options(g.ms);
+      // dosyada (ya da şarkıda) yazılı parmak varsa ona uy
+      const fix = new Map(g.notes.filter((n) => n.fix).map((n) => [n.midi, n.fix]));
+      if (fix.size) { const ok = g.op.filter((o) => g.ms.every((q, i) => !fix.has(q.m) || fix.get(q.m) === o.f[i])); if (ok.length) g.op = ok; }
     }
-    let k = cost[cost.length - 1].indexOf(Math.min(...cost[cost.length - 1]));
-    for (let i = groups.length - 1; i >= 0; i--) {
-      const o = opts[i][k];
-      const used = new Set();
-      for (const n of groups[i].notes) {
-        const pr = o.pairs.find(([m, f]) => m === n.midi && !used.has(f));
-        if (pr) { n.finger = pr[1]; used.add(pr[1]); }
+    // durum = (önceki basışın parmakları, bu basışın parmakları)
+    const first = gs[0].op.map((o) => o.c + Math.abs(o.f[0] - 1) * 0.02), F = new Array(gs.length);
+    const pick = (i, k) => { const g = gs[i], o = g.op[k]; for (const n of g.notes) { const j = g.ms.findIndex((q) => q.m === n.midi); n.finger = j >= 0 ? o.f[j] : 0; } };
+    if (gs.length === 1) { pick(0, first.indexOf(Math.min(...first))); return; }
+    let cost = null;
+    for (let i = 1; i < gs.length; i++) {
+      const A = gs[i - 1], B = gs[i], na = A.op.length, nb = B.op.length, nc = new Float64Array(na * nb), bk = new Int32Array(na * nb), Z = i > 1 ? gs[i - 2] : null;
+      const ioi = B.start - A.start, rest = B.start - A.end;
+      const near = Z && B.start - Z.start <= 4 && rest < 0.5 && A.start - Z.end < 0.5;
+      const mem = near ? Z.op.map((z) => B.op.map((o) => recall(Z.ms, z, B.ms, o))) : null;
+      for (let x = 0; x < na; x++) for (let y = 0; y < nb; y++) {
+        const m = move(A.ms, A.op[x], B.ms, B.op[y], ioi, rest) + B.op[y].c;
+        if (!Z) { nc[x * nb + y] = first[x] + m; continue; }
+        let best = Infinity, at = 0;
+        for (let z = 0; z < Z.op.length; z++) { const c = cost[z * na + x] + (mem ? mem[z][y] : 0); if (c < best - 1e-9) { best = c; at = z; } }
+        nc[x * nb + y] = best + m; bk[x * nb + y] = at;
       }
-      k = back[i][k];
+      cost = nc; F[i] = bk;
+    }
+    let q = 0; for (let k = 1; k < cost.length; k++) if (cost[k] < cost[q] - 1e-9) q = k;
+    for (let i = gs.length - 1; i >= 1; i--) {
+      const nb = gs[i].op.length, y = q % nb, x = (q - y) / nb;
+      pick(i, y);
+      if (i === 1) pick(0, x); else q = F[i][q] * gs[i - 1].op.length + x;
+    }
+    // başparmak geçişlerini işaretle: ekranda nasıl yapılacağı söylenir
+    for (let i = 1; i < gs.length; i++) {
+      const a = gs[i - 1], b = gs[i];
+      if (a.ms.length > 1 || b.ms.length > 1 || b.start - a.end >= 0.5) continue;
+      const f = a.notes[0].finger, g = b.notes[0].finger, x = b.ms[0].p - a.ms[0].p;
+      if (x && f !== g && (g - f) * x < 0 && Math.abs(x) <= 5) b.notes.forEach((n) => { n.cross = g === 1 ? 'under' : 'over'; });
     }
   }
 
   NO.assignFingers = function (notes) {
-    fingerHand(notes, 'R');
-    fingerHand(notes, 'L');
+    for (const n of notes) { n.finger = 0; n.cross = null; n.shift = false; }
+    hand(notes, 'R'); hand(notes, 'L');
     return notes;
   };
-  NO.pairCost = pairCost;
 })(window.NO = window.NO || {});

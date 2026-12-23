@@ -203,7 +203,9 @@
               const octave = parseInt(txt(kid(p, 'octave')), 10);
               const staff = parseInt(txt(kid(c, 'staff')) || '1', 10) || 1;
               const ties = kids(c, 'tie').map((t) => t.getAttribute('type'));
+              const fg = parseInt(txt(c.getElementsByTagName('fingering')[0]) || '', 10);
               raw.push({
+                fix: fg >= 1 && fg <= 5 ? fg : 0,
                 group: pIdx + ':' + staff, part: pIdx, staff, step, alter, octave,
                 midi: stepToMidi(step, alter, octave), start: mStart + start, dur: d, mi, off: start,
                 tieStart: ties.includes('start'), tieStop: ties.includes('stop'),
@@ -271,7 +273,7 @@
         if (!r.tieStart) delete open[key];
         continue;
       }
-      const n = { midi: r.midi, step: r.step, alter: r.alter, octave: r.octave, start: r.start, dur: r.dur, group: r.group, staff: r.staff, part: r.part };
+      const n = { midi: r.midi, step: r.step, alter: r.alter, octave: r.octave, start: r.start, dur: r.dur, group: r.group, staff: r.staff, part: r.part, fix: r.fix };
       notes.push(n);
       if (r.tieStart) open[key] = n; else delete open[key];
     }

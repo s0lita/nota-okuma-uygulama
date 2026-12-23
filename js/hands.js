@@ -59,7 +59,7 @@
       p.keys = fillHand(p.map, hand);
       p.anchor = anchor(p);
       p.moved = prev != null && Math.abs(p.anchor - prev) >= 3;
-      if (p.moved) p.first.forEach((n) => { n.shift = true; });
+      if (p.moved) p.first.forEach((n) => { if (!n.cross) n.shift = true; }); // başparmak geçişi ayrı anlatılır
       prev = p.anchor;
     }
     return out;
@@ -96,23 +96,20 @@
     return keys;
   }
 
-  /* Tuşun Orta Do'ya göre yeri: "Orta Do'nun sağındaki 1. Do'dan sonra" gibi sayılabilir bir tarif */
-  function whereFromMiddleC(m) {
-    if (m === MID_C) return 'Orta Do’nun kendisi';
-    const k = Math.floor((m - MID_C) / 12);
-    const isC = (m - MID_C) % 12 === 0;
-    if (isC) return k > 0 ? 'Orta Do’nun sağındaki ' + k + '. Do' : 'Orta Do’nun solundaki ' + -k + '. Do';
-    if (k === 0) return 'Orta Do’nun hemen sağında, aynı oktavda';
-    if (k > 0) return 'Orta Do’nun sağındaki ' + k + '. Do’dan sonra';
-    return 'Orta Do’nun solundaki ' + -k + '. Do’dan sonra';
-  }
+  /* Do'ların numarası: 88 tuşlu klavyede "Do 4 = soldan 4. Do = Orta Do" */
+  const doNo = (m) => Math.floor(m / 12) - 1;
+  function doName(m, style) { return (style === 'letter' ? 'C' : 'Do') + ' ' + doNo(m) + (m === MID_C ? ' (Orta Do)' : ''); }
 
-  /* Kısa tarif (alttaki çubuk için) */
-  function whereShort(m) {
-    if (m === MID_C) return 'Orta Do';
-    const k = Math.floor((m - MID_C) / 12);
-    if (k === 0) return 'Orta Do’nun sağında';
-    return k > 0 ? 'Orta Do’dan ' + k + ' Do sağda' : 'Orta Do’dan ' + -k + ' Do solda';
+  /* Kısa yer tarifi: tuş hangi Do'ların arasında */
+  function whereShort(m, style) {
+    const D = style === 'letter' ? 'C ' : 'Do ';
+    if (m % 12 === 0) return m === MID_C ? 'Orta Do' : 'soldan ' + (doNo(m) - (NO.Hands.firstDo || 1) + 1) + '. Do';
+    if (doNo(m) < 1) return D + '1’in solunda';
+    return D + doNo(m) + ' ile ' + D + (doNo(m) + 1) + ' arasında';
+  }
+  function whereFromMiddleC(m, style) {
+    const t = whereShort(m, style), side = m === MID_C ? '' : m > MID_C ? 'Orta Do’nun sağında' : 'Orta Do’nun solunda';
+    return t + (side ? ', ' + side : '');
   }
 
   /* Gerçek klavyede Orta Do'yu bulma tarifi */
@@ -146,7 +143,7 @@
       const cls = 'mk-w' + (mk ? ' ' + mk.hand + (mk.plays ? ' plays' : '') : '') + (m === MID_C ? ' midc' : '');
       s += '<rect x="' + (x + 0.5) + '" y="16" width="' + (W - 1) + '" height="' + Hh + '" rx="3" class="' + cls + '"/>';
       s += label(m, x + W / 2, 16 + Hh - 14, mk, false);
-      if (m % 12 === 0) s += '<text x="' + (x + W / 2) + '" y="' + (16 + Hh + 13) + '" class="mk-c' + (m === MID_C ? ' midc' : '') + '">' + (m === MID_C ? 'Orta Do' : NO.midiName(m, opts.nameStyle, 0, false)) + '</text>';
+      if (m % 12 === 0) s += '<text x="' + (x + W / 2) + '" y="' + (16 + Hh + 13) + '" class="mk-c' + (m === MID_C ? ' midc' : '') + '">' + (m === MID_C ? 'Orta Do ' : NO.midiName(m, opts.nameStyle, 0, false) + ' ') + doNo(m) + '</text>';
     }
     for (let m = lo; m <= hi; m++) {
       if (!NO.isBlack(m)) continue;
@@ -160,5 +157,5 @@
     return '<svg class="minikb" viewBox="0 0 ' + width + ' ' + (Hh + 34) + '" style="width:100%;height:auto;max-width:' + width + 'px;min-width:' + whites.length * 13 + 'px" role="img" aria-label="' + (opts.label || 'El pozisyonu') + '">' + s + '</svg>';
   }
 
-  NO.Hands = { whereShort, positionsOf, fillHand, whereFromMiddleC, middleCHelp, miniKeyboard, MID_C };
+  NO.Hands = { doNo, doName, whereShort, positionsOf, fillHand, whereFromMiddleC, middleCHelp, miniKeyboard, MID_C };
 })(window.NO = window.NO || {});
