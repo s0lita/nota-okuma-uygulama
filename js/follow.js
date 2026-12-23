@@ -2,7 +2,7 @@
    - Beklenen notaların hepsi duyulunca ilerler; akorda notalar art arda da gelebilir.
    - Her tuş vuruşu bir notayı bir kez sayar (aynı nota iki kez yazılıysa iki kez basılmalı).
    - Çalan kişi bir notayı atlayıp devam ettiyse arkasından yetişir (senkron).
-   getExpected(): {key, midis (grubun tümü), ok (duyulanlar), next: [[..],[..]]} | null */
+   getExpected(yaş): yaş = vuruştan beri geçen saniye. Döner: {key, midis (grubun tümü), ok (duyulanlar), next: [[..],[..]]} | null */
 (function (NO) {
   'use strict';
 
@@ -14,6 +14,10 @@
       this.cb = cb; // onHit(midi), onHear([midi]), onWrong(midi), onSkip(n), getExpected()
       this.strict = 'normal';
       this.key = undefined;
+      // "Klavyemi tanıt" ile öğrenilenler (yoksa genel ayar kullanılır)
+      this.minPiano = null; // bu klavyenin sesi için gereken en az piyano puanı
+      this.minLevel = 0; // bundan kısık sesler (televizyon, yan oda) dinlenmez
+      this.faint = 0;
       this.recent = new Map(); // nota -> en son sayıldığı vuruşun zamanı (örnek)
       this.reset();
     }
@@ -30,7 +34,7 @@
       // önce: bu ses gerçekten piyano mu? Konuşma, tıkırtı ve gürültü burada elenir.
       // Bir süredir piyano duyulmadıysa daha da emin olmak gerekir.
       const cold = this.lastHit == null || on.at - this.lastHit > 4 * this.ear.sr;
-      const pn = sp.piano(m), min = (this.strict === 'strict' ? 3 : this.strict === 'easy' ? 1 : 2) + (cold ? 1 : 0);
+      const pn = sp.piano(m), min = (this.minPiano != null ? this.minPiano : 2) + (this.strict === 'strict' ? 1 : this.strict === 'easy' ? -1 : 0) + (cold ? 1 : 0);
       if (pn < min) { on.seen.delete(m); return false; }
       // çok net değilse bir sonraki bakışta (30 ms sonra) da aynı nota duyulmalı: konuşmanın perdesi kayar, piyanonunki durur
       if (!on.seen.has(m)) on.seen.set(m, sp.n);
@@ -41,9 +45,11 @@
       if (again && (on.at - t.at < 0.09 * this.ear.sr || on.at < t.end + 0.04 * this.ear.sr)) return false; // o vuruşta zaten sayıldı
       // Basılı tutulan nota dalgalanabilir (dijital klavyelerde çok olur); yeni basış ise belirgin bir darbeyle gelir
       const up = Math.max(r.up, r.odd);
-      if (again && (up < 5 || up + 40 * on.strength < 11)) return false;
+      // Tempoda notanın zamanı bellidir: net duyulan tekrar için daha az kanıt yeter
+      const timed = this.timed && pn > CLEAR;
+      if (again && (timed ? up < 3 : up < 5 || up + 40 * on.strength < 11)) return false;
       const base = this.strict === 'strict' ? 0.7 : this.strict === 'easy' ? -0.5 : 0;
-      return c > base + (again ? 1 : 0) + (add || 0);
+      return c > base + (again && !timed ? 1 : 0) - (timed ? 1.5 : 0) + (add || 0);
     }
 
     count(on, m) { this.lastHit = on.at; on.used.add(m); this.recent.set(m, { at: on.at, end: on.end != null ? on.end : this.ear.n }); }
@@ -53,7 +59,14 @@
       on.seen = on.seen || new Map();
       on.last = false;
       sp.n = e.age;
-      let exp = cb.getExpected ? cb.getExpected() : null;
+      let exp = cb.getExpected ? cb.getExpected((this.ear.n - on.at) / this.ear.sr) : null;
+      this.timed = !!(exp && exp.timed);
+      on.peak = Math.max(on.peak || 0, this.ear.level);
+      if (on.peak < this.minLevel) {
+        // hep kısık ama beklenen nota net geliyorsa tablet uzaklaşmıştır: eşiği kendiliğinden düşür
+        if (exp && !on.fa && exp.midis.some((m) => sp.piano(m) > CLEAR) && sp.check(exp.midis).length) { on.fa = true; if (++this.faint >= 2) { this.minLevel = on.peak * 0.6; this.faint = 0; } }
+        return;
+      }
       if (!exp) {
         if (e.age > 0.17 && !on.told && on.strength > 0.05) { const h = sp.solve([], 4).filter((x) => x.rel > 0.4 && this.sure(on, sp, x.midi, 0.5)).map((x) => x.midi); if (h.length) { on.told = true; h.forEach((m) => this.count(on, m)); cb.onHear(h); } }
         return;
@@ -78,7 +91,7 @@
         if (left <= okLeft && (left === 0 || e.age > 0.2)) { for (const m of rest) if (!extra.includes(m)) extra.push(m); }
         else extra.length = 0;
       }
-      for (const m of hits.concat(extra)) { this.count(on, m); cb.onHit(m); }
+      for (const m of hits.concat(extra)) { this.count(on, m); cb.onHit(m, { key: exp.key, piano: sp.piano(m), level: on.peak, age: (this.ear.n - on.at) / this.ear.sr }); }
       if (hits.length || extra.length) return;
       if (on.hit) return;
 

@@ -81,7 +81,7 @@
       if (!st.count) continue;
       const h = HAND_TR[st.hand];
       if (st.shortSec <= 0.3 || st.perSec >= 3.5) {
-        tips.push({ kind: 'speed', text: h + ': notalar hızlı. Önce %50 tempoda, metronomla çal. Takılmadan 3 kez çalınca tempoyu %10 artır.' });
+        tips.push({ kind: 'speed', text: h + ': notalar hızlı. Önce “Beni bekle” ile öğren, sonra “Tempoda” %40 hızla çal. Takılmadan 3 kez çalınca hızı artır.' });
       } else if (st.shortest <= 0.5 && st.density >= 2) {
         tips.push({ kind: 'speed', text: h + ': sekizlik notalar var. İçinden “bir-ve-iki-ve” diye sayarak, yavaş çal.' });
       }

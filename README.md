@@ -1,53 +1,37 @@
-# Kolay Nota 🎹
+# Kolay Nota
 
-Karmaşık piyano notalarını **sade ve okunabilir** hale getiren, adım adım çalmayı öğreten bir web uygulaması.
+Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalışır, kurulum gerekmez.
 
-## Neler yapıyor?
+- **Akan nota:** gerçek nota yazısı (kiriş, sus, donanım), nota adları, parmak numaraları, "elini kaydır" işaretleri.
+- **Adım adım:** her şarkı küçük bölümlere ayrılır; bölümde sağ el → sol el → iki el, sonunda tamamı. Yıldızlar kaydedilir.
+- **Üç çalışma biçimi:** Dinle, Beni bekle (doğru nota basılana kadar durur), Tempoda (zaman akar, erken/geç söyler).
+- **Üç seviye:** Kolay, Orta, Orijinal.
+- **Dinleme:** mikrofon ("Klavyemi tanıt" ile kendi piyanona göre ayarlanır), USB MIDI kablosu ya da ekrandaki tuşlar.
+- **Kendi şarkıların:** MIDI (`.mid`) ve MusicXML (`.mxl`, `.musicxml`). Dosyalar sadece cihazda saklanır.
 
-- **Nota yükle:** MusicXML (`.musicxml`, `.mxl`, `.xml`) veya MIDI (`.mid`) dosyası.
-- **Sadeleştir:** 3 seviye
-  - **Kolay:** sağ el sadece melodi (dörtlük ritim), sol el her yarım ölçüde tek bas notası
-  - **Orta:** sağ el melodi (sekizlik ritim), sol el her vuruşta bas notası
-  - **Orijinal:** dosyadaki tüm notalar
-- **Okumayı kolaylaştırır:** her notanın adı (Do Re Mi ya da C D E), otomatik **parmak numaraları**, her siyah tuşta ♯/♭ işareti.
-- **El el çalışma:** Sağ el / Sol el / İki el. Diğer el istenirse kısık sesle arkada çalar.
-- **Bekleme modu:** doğru tuşa basana kadar nota ilerlemez (ekrandaki klavye, bilgisayar klavyesi ya da USB MIDI klavye ile).
-- **Zor yerleri bulur:** zor ölçüleri kırmızı/sarı işaretler, her biri için neden zor olduğunu ve nasıl çalışılacağını anlatır.
-- **Çalışma planı:** sağ el → sol el → zor bölümler → iki el → tam tempo → bir sonraki seviye. Biten adımları işaretleyebilirsin.
-- Hız ayarı, metronom, seçili ölçüleri döngüde tekrar çalma.
-
-## Nasıl açılır?
-
-Kurulum gerekmez. Bir web sunucusuyla açman yeterli:
+Yerelde açmak için:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Sonra tarayıcıda `http://localhost:8000` adresine git. İnternet bağlantısı varsa `.mxl` dosyaları da açılır (JSZip CDN'den yüklenir).
-
-## Nota dosyası nereden bulunur?
-
-musescore.com'da şarkıyı ara → İndir → **MusicXML** ya da **MIDI** seç. PDF doğrudan okunamaz; MuseScore programında PDF'i içe aktarıp MusicXML olarak dışa aktarabilirsin.
-
 ## Dosyalar
 
 | Dosya | Görev |
 |---|---|
-| `js/model.js` | MusicXML / MXL / MIDI okuyucular, tekrar işaretleri |
+| `js/model.js` | MusicXML / MXL / MIDI okuyucular, tekrarlar |
 | `js/songs.js` | Telifsiz başlangıç şarkıları |
-| `js/mic.js` | Mikrofonla nota tanıma |
-| `js/simplify.js` | Sadeleştirme seviyeleri |
-| `js/fingering.js` | Parmak numarası önerisi |
-| `js/analysis.js` | Zorluk analizi, ipuçları, çalışma planı |
-| `js/render.js` | Notanın SVG olarak çizimi |
-| `js/audio.js` | Piyano sesi, metronom, çalıcı |
-| `js/keyboard.js` | Ekrandaki piyano klavyesi |
-| `js/app.js` | Arayüz ve uygulama mantığı |
+| `js/simplify.js`, `js/fingering.js`, `js/hands.js`, `js/analysis.js` | Sadeleştirme, parmaklar, el yerleşimi, zor yerler |
+| `js/ear.js` | Sesten nota tanıma |
+| `js/follow.js` | Duyulanı şarkıyla eşleştirme |
+| `js/mic.js`, `js/calib.js` | Mikrofon, "Klavyemi tanıt" |
+| `js/lesson.js` | Ders motoru: bekleme, tempo, yıldız, adımlar |
+| `js/stage.js`, `js/keys.js` | Akan nota, klavye |
+| `js/audio.js` | Piyano sesi, çalıcı |
+| `js/app.js` | Ekranlar ve akış |
 
-## Ses
+## Kaynaklar
 
-Piyano sesleri gerçek bir piyanodan kaydedilmiş örneklerdir (`audio/piano/`).
-Kaynak: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) projesinin piyano örnekleri
-(npm paketi `tonejs-instrument-piano-mp3`, MIT lisanslı). Dosya boyutunu küçültmek için her 3 yarım seste bir
-örnek alındı, mono ve 4,5 saniyeye kısaltıldı; aradaki notalar en yakın örneğin hızı değiştirilerek çalınır.
+- Piyano sesleri: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) (npm `tonejs-instrument-piano-mp3`, MIT), kısaltılmış örnekler.
+- Nota yazı tipi: Bravura'nın (Steinberg, SIL OFL 1.1) küçültülmüş ve adı değiştirilmiş hali, `font/LICENSE-OFL.txt`.
+- JSZip 3.10.1 (MIT), `lib/`.

@@ -1,257 +1,116 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Cache-Control" content="no-cache">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Kolay Nota</title>
-  <meta name="description" content="Karmaşık piyano notalarını sade, okunabilir hale getiren ve adım adım çalışmayı öğreten uygulama.">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Music&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=19">
+  <meta name="description" content="Sen çaldıkça ilerleyen piyano nota uygulaması.">
+  <meta name="theme-color" content="#12343b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="css/style.css?v=20">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">♪</span>
-      <div>
-        <h1>Kolay Nota</h1>
-        <p>Karmaşık notayı sadeleştir, adım adım çalmayı öğren · <span class="appver"></span></p>
+  <!-- ANA SAYFA -->
+  <main id="home" class="page">
+    <header class="hd">
+      <h1>Kolay Nota</h1>
+      <div class="hdr">
+        <button id="btnConn" class="pill" type="button"></button>
+        <button class="pill" type="button" data-open="settings">Ayarlar</button>
       </div>
-    </div>
-    <button id="btnNew" class="ghost hidden" type="button">Başka nota yükle</button>
-  </header>
-
-  <!-- YÜKLEME -->
-  <main id="welcome" class="wrap">
-    <section class="card hero">
-      <h2>Çalmak istediğin şarkının notasını yükle</h2>
-      <p class="muted">Uygulama notayı senin seviyene göre sadeleştirir, her notanın adını ve hangi parmakla basacağını yazar, zor yerleri gösterip nasıl çalışacağını anlatır.</p>
-      <label id="drop" class="drop">
-        <input id="file" type="file" multiple accept=".musicxml,.mxl,.xml,.mid,.midi,.kar,.pdf,.mscz">
-        <span class="drop-icon" aria-hidden="true">⬆</span>
-        <strong>Nota dosyasını seç ya da buraya sürükle</strong>
-        <span class="muted small">MusicXML (.musicxml, .mxl, .xml) veya MIDI (.mid)</span>
-      </label>
-      <div id="loadError" class="error hidden" role="alert"></div>
-      <div class="row-btns">
-        <button id="btnLast" class="secondary hidden" type="button">Son açtığım notayı aç</button>
-      </div>
+    </header>
+    <section id="resume" class="resume" hidden></section>
+    <section id="needCal" class="card cal" hidden>
+      <div><h2>Önce klavyeni tanıyayım</h2><p>Altı tuşa basacaksın, 1 dakika sürer. Senin piyanonun sesini öğrenir, konuşma ve gürültüyle karıştırmam.</p></div>
+      <button class="btn" type="button" data-open="calib">Klavyemi tanıt</button>
     </section>
-
-    <section class="card">
-      <h3>Başlangıç şarkıları</h3>
-      <p class="muted small">Dosya gerekmez, dokun ve başla. Kolaydan zora doğru sıralı. Hepsi telifsiz klasik ve geleneksel parçalar.</p>
-      <div id="songList" class="songlist"></div>
-    </section>
-
-    <section id="myCard" class="card">
-      <h3>Şarkılarım</h3>
-      <p class="muted small">Senin yüklediğin notalar. Bu tablette saklanır, başka kimse görmez. Başlangıç şarkılarından sonra, kolaydan zora sıralı: numara sırasıyla çalış.</p>
-      <div id="myList" class="songlist"></div>
-      <div class="row-btns"><button id="btnAddMine" class="secondary" type="button">+ Şarkı ekle</button></div>
-    </section>
-
-    <section class="card">
-      <h3>Nota dosyasını nereden bulurum?</h3>
-      <ol class="steps-list">
-        <li><b>musescore.com</b>’a gir ve şarkının adını ara (örneğin <i>in the pool kensuke ushio</i>). Başlığında <i>easy</i> geçen sürümler daha kolaydır.</li>
-        <li>Notanın sayfasında <b>İndir (Download)</b>’a bas ve <b>MusicXML</b> ya da <b>MIDI</b> seç. PDF işe yaramaz, çünkü uygulama PDF’teki notaları okuyamaz.</li>
-        <li>İndirdiğin dosyayı yukarıdaki kutuya bırak.</li>
-      </ol>
-      <p class="muted small">Elinde sadece PDF varsa: ücretsiz <b>MuseScore</b> programında <i>Dosya → İçe aktar → PDF</i> ile açıp <i>Dışa aktar → MusicXML</i> yapabilirsin. MuseScore dosyası (.mscz) varsa da aynı şekilde MusicXML olarak dışa aktar.</p>
-    </section>
+    <h2>Başlangıç şarkıları</h2>
+    <div id="songs" class="grid"></div>
+    <div class="row between"><h2>Benim şarkılarım</h2><button id="btnAdd" class="btn line" type="button">Şarkı ekle</button></div>
+    <input id="file" type="file" multiple hidden accept=".mid,.midi,.kar,.xml,.musicxml,.mxl,audio/midi,audio/x-midi">
+    <p id="err" class="err" role="alert" hidden></p>
+    <div id="mine" class="grid"></div>
+    <p class="foot">MIDI (.mid) ya da MusicXML (.mxl, .musicxml) dosyaları eklenebilir. Şarkıların sadece bu tablette durur, hiçbir yere gönderilmez. <span id="ver"></span></p>
   </main>
 
-  <!-- UYGULAMA -->
-  <main id="app" class="wrap hidden">
-    <section class="songhead">
-      <div>
-        <h2 id="songTitle"></h2>
-        <p id="songMeta" class="muted small"></p>
-      </div>
-      <nav class="tabs" role="tablist">
-        <button class="tab active" data-tab="score" role="tab" type="button">Nota</button>
-        <button class="tab" data-tab="plan" role="tab" type="button">Çalışma planı</button>
-        <button class="tab" data-tab="tips" role="tab" type="button">Nasıl çalınır?</button>
-      </nav>
-    </section>
-
-    <div id="tab-score" class="tabpane">
-      <section class="toolbar card">
-        <div class="tgroup">
-          <span class="tlabel">Seviye</span>
-          <div class="seg" id="segLevel">
-            <button data-v="easy" type="button">Kolay</button>
-            <button data-v="medium" type="button">Orta</button>
-            <button data-v="original" type="button">Orijinal</button>
-          </div>
-        </div>
-        <div class="tgroup">
-          <span class="tlabel">Hangi el?</span>
-          <div class="seg" id="segHand">
-            <button data-v="R" type="button"><i class="dotc R"></i>Sağ el</button>
-            <button data-v="L" type="button"><i class="dotc L"></i>Sol el</button>
-            <button data-v="both" type="button">İki el</button>
-          </div>
-        </div>
-        <div class="tgroup tempo">
-          <span class="tlabel">Hız <b id="tempoVal"></b></span>
-          <input id="tempo" type="range" min="25" max="120" step="5" value="70" aria-label="Hız">
-        </div>
-        <div class="tgroup play">
-          <button id="btnPlay" class="primary" type="button">▶ Çal</button>
-          <button id="btnMicTop" class="mictop" type="button">🎤 Ben çalayım, takip et</button>
-          <button id="btnRestart" class="ghost" type="button" title="Başa dön">⏮</button>
-        </div>
-        <div class="chips">
-          <label class="chip"><input type="checkbox" id="optWait"><span>Bekleme modu</span></label>
-          <label class="chip"><input type="checkbox" id="optOther" checked><span>Diğer eli kısık duy</span></label>
-          <label class="chip"><input type="checkbox" id="optMetro"><span>Metronom</span></label>
-          <label class="chip"><input type="checkbox" id="optNames" checked><span>Nota adları</span></label>
-          <label class="chip"><input type="checkbox" id="optFingers" checked><span>Parmak no.</span></label>
-          <label class="chip hidden" id="chipUnroll"><input type="checkbox" id="optUnroll" checked><span>Tekrarları aç</span></label>
-          <select id="optKb" aria-label="Klavyemdeki tuş sayısı">
-            <option value="88">Klavyem: 88 tuş</option>
-            <option value="76">Klavyem: 76 tuş</option>
-            <option value="61">Klavyem: 61 tuş</option>
-            <option value="49">Klavyem: 49 tuş</option>
-            <option value="auto">Klavye: şarkıya göre</option>
-          </select>
-          <select id="optNameStyle" aria-label="Nota adı türü">
-            <option value="solfege">Do Re Mi</option>
-            <option value="letter">C D E</option>
-          </select>
-        </div>
-      </section>
-
-      <div id="hint" class="hint"></div>
-      <div id="measureInfo" class="card minfo hidden"></div>
-      <section id="handGuide" class="card guide"></section>
-
-      <section class="card scorecard">
-        <div class="legend small">
-          <span><i class="dotc R"></i>Sağ el (üst dizek)</span>
-          <span><i class="dotc L"></i>Sol el (alt dizek)</span>
-          <span><i class="sw hard"></i>Zor ölçü</span>
-          <span><i class="sw mid"></i>Biraz zor</span>
-          <span><i class="fsw">2</i>El kayar (parmağı yeni yere koy)</span>
-          <span class="muted">Ölçüye dokun: seç ve tekrar çal</span>
-        </div>
-        <div id="score" class="score"></div>
-      </section>
+  <!-- ŞARKI -->
+  <main id="song" class="page" hidden>
+    <header class="hd"><button class="pill back" type="button" data-back>‹ Şarkılar</button><h1 id="sTitle"></h1></header>
+    <div class="row between wrap">
+      <div class="seg" id="segLevel" role="group" aria-label="Seviye"><button data-v="easy">Kolay</button><button data-v="medium">Orta</button><button data-v="original">Orijinal</button></div>
+      <p id="sInfo" class="mut"></p>
     </div>
-
-    <div id="tab-plan" class="tabpane hidden">
-      <section class="card">
-        <h3>Adım adım çalışma planı</h3>
-        <p class="muted">Eller önce ayrı ayrı alışsın, sonra birleştir. Her adımda <b>Başla</b>’ya bas: uygulama eli, hızı ve modu senin için ayarlar. Bitirdiğin adımı işaretle.</p>
-        <div class="progress"><div id="planBar"></div></div>
-        <p id="planProgress" class="small muted"></p>
-        <ol id="planList" class="plan"></ol>
-      </section>
-    </div>
-
-    <div id="tab-tips" class="tabpane hidden">
-      <section class="card" id="songTips"></section>
-      <section class="card" id="hardTips"></section>
-      <section class="card">
-        <h3>Piyano başında temel kurallar</h3>
-        <div class="tipgrid">
-          <div>
-            <h4>Parmak numaraları</h4>
-            <svg viewBox="0 0 220 110" class="handsvg" role="img" aria-label="Parmak numaraları: başparmak 1, işaret 2, orta 3, yüzük 4, serçe 5">
-              <g class="hand">
-                <rect x="20" y="62" width="120" height="40" rx="18"/>
-                <rect x="24" y="40" width="20" height="40" rx="10" transform="rotate(-35 34 70)"/>
-                <rect x="48" y="14" width="18" height="56" rx="9"/>
-                <rect x="70" y="6" width="18" height="62" rx="9"/>
-                <rect x="92" y="12" width="18" height="58" rx="9"/>
-                <rect x="114" y="26" width="16" height="46" rx="8"/>
-              </g>
-              <g class="fnum"><text x="22" y="54">1</text><text x="57" y="32">2</text><text x="79" y="24">3</text><text x="101" y="30">4</text><text x="122" y="44">5</text></g>
-              <text x="150" y="60" class="cap">Sağ el</text>
-              <text x="150" y="78" class="cap muted">Sol elde de</text>
-              <text x="150" y="92" class="cap muted">başparmak = 1</text>
-            </svg>
-            <p class="small">Her iki elde de <b>başparmak 1</b>, serçe parmak <b>5</b>’tir. Notanın üstündeki (sağ el) ve altındaki (sol el) sayılar hangi parmakla basacağını gösterir.</p>
-          </div>
-          <div>
-            <h4>Oturuş ve el şekli</h4>
-            <ul class="small">
-              <li>Tabureye ön yarısıyla otur. Dirseklerin klavye ile aynı yükseklikte olsun.</li>
-              <li>Elini, avucunda küçük bir portakal tutuyormuş gibi yuvarlak tut. Parmak uçlarıyla bas, parmaklar dümdüz olmasın.</li>
-              <li>Omuzlar ve bilekler gevşek olsun. Ağrı hissedersen mola ver.</li>
-            </ul>
-          </div>
-          <div>
-            <h4>Doğru çalışma yöntemi</h4>
-            <ul class="small">
-              <li><b>Yavaş ve doğru</b>, hızlı ve hatalıdan her zaman iyidir. Hız zamanla kendiliğinden gelir.</li>
-              <li><b>Küçük parçalar:</b> 2–4 ölçüyü 5 kez hatasız çal, sonra sıradakine geç.</li>
-              <li><b>Önce eller ayrı:</b> sağ el → sol el → iki el.</li>
-              <li><b>Kısa ve sık çalış:</b> günde 15–20 dakika, haftada bir 2 saatten çok daha etkilidir.</li>
-            </ul>
-          </div>
-          <div>
-            <h4>Notayı okumak</h4>
-            <ul class="small">
-              <li>Üst dizek (𝄞 sol anahtarı) <b>sağ el</b>, alt dizek (𝄢 fa anahtarı) <b>sol el</b>.</li>
-              <li>İçi boş nota uzun (2 vuruş ve üstü), içi dolu nota kısa. Bayrak sayısı arttıkça nota kısalır.</li>
-              <li>♯ (diyez) sağdaki siyah tuş, ♭ (bemol) soldaki siyah tuş demektir.</li>
-            </ul>
-          </div>
-        </div>
-      </section>
-    </div>
+    <button id="btnGo" class="btn big" type="button"></button>
+    <div id="steps"></div>
   </main>
 
-  <!-- KLAVYE -->
-  <div id="keyboardDock" class="dock hidden">
-    <div class="dock-bar small">
-      <span class="dock-play"><button id="btnPlay2" class="primary small" type="button" aria-label="Çal / Durdur">▶</button><button id="btnRestart2" class="ghost small" type="button" aria-label="Başa dön">⏮</button></span>
-      <span id="dockStatus">Tuşlara dokunarak çalabilirsin<span class="desk"> (bilgisayar klavyesi: A S D F G H J K, Z/X oktav)</span>.</span>
-      <span class="dock-btns"><span id="loadInfo" class="small muted"></span><button id="btnMic" class="ghost small" type="button">🎤 Piyanomu dinle</button><button id="btnMidi" class="ghost small" type="button">MIDI bağla</button><button id="btnKb" class="ghost small" type="button">Klavyeyi gizle</button><button id="btnFull" class="ghost small" type="button">⛶ Tam ekran</button></span>
+  <!-- DERS -->
+  <main id="lesson" hidden>
+    <header class="bar">
+      <button class="pill back" type="button" data-back aria-label="Geri">‹</button>
+      <div class="ttl"><b id="lTitle"></b><span id="lSub"></span></div>
+      <div class="seg sm" id="segMode" role="group" aria-label="Çalışma biçimi"><button data-v="demo">Dinle</button><button data-v="wait">Beni bekle</button><button data-v="tempo">Tempoda</button></div>
+      <label class="spd">Hız <select id="speed"><option value="40">%40</option><option value="60">%60</option><option value="80">%80</option><option value="100">%100</option></select></label>
+      <button id="btnFull" class="pill ic" type="button" aria-label="Tam ekran">⛶</button>
+      <button class="pill ic" type="button" data-open="settings" aria-label="Ayarlar">⚙</button>
+    </header>
+    <div class="prog"><i id="lProg"></i></div>
+    <div id="stageBox"><canvas id="stage" role="img" aria-label="Nota"></canvas><div id="count" hidden></div></div>
+    <div class="say">
+      <div id="now" aria-live="off"></div>
+      <div id="heard" role="status"></div>
+      <button id="ear" class="ear" type="button"><span class="mt"><i id="lvl"></i></span><span id="earT"></span></button>
+      <button id="btnRe" class="pill" type="button">Baştan</button>
+      <button id="btnPass" class="pill" type="button">Atla ›</button>
     </div>
-    <div id="micBar" class="micbar">
-      <span class="meter" aria-hidden="true"><i id="micLevel"></i></span>
-      <span id="heard" class="heard" aria-live="polite"></span>
-      <label class="small">Dinleme <select id="micStrict" aria-label="Dinleme hassasiyeti">
-        <option value="easy">Kolay geçer</option>
-        <option value="normal">Normal</option>
-        <option value="strict">Tam doğru</option>
-      </select></label>
-    </div>
-    <div id="keyboard" class="keyboard"></div>
-  </div>
+    <div id="strip"></div>
+    <div id="keys"></div>
+  </main>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- ADIM ÖNÜ / SONU -->
+  <div id="sheet" class="veil" hidden><div class="sheet" role="dialog" aria-modal="true" id="sheetIn"></div></div>
 
-  <script>
-    window.__err = function (msg) {
-      var t = document.getElementById('toast');
-      if (!t) return;
-      t.textContent = 'Bir hata oldu: ' + msg + ' — sayfayı yenile.';
-      t.classList.add('show');
-      setTimeout(function () { t.classList.remove('show'); }, 6000);
-    };
-    window.addEventListener('error', function (e) { window.__err(e.message || 'bilinmeyen hata'); });
-    window.addEventListener('unhandledrejection', function (e) { window.__err((e.reason && e.reason.message) || 'bilinmeyen hata'); });
-  </script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="js/model.js?v=19"></script>
-  <script src="js/songs.js?v=19"></script>
-  <script src="js/simplify.js?v=19"></script>
-  <script src="js/fingering.js?v=19"></script>
-  <script src="js/hands.js?v=19"></script>
-  <script src="js/analysis.js?v=19"></script>
-  <script src="js/audio.js?v=19"></script>
-  <script src="js/render.js?v=19"></script>
-  <script src="js/keyboard.js?v=19"></script>
-  <script src="js/ear.js?v=19"></script>
-  <script src="js/follow.js?v=19"></script>
-  <script src="js/mic.js?v=19"></script>
-  <script src="js/app.js?v=19"></script>
+  <!-- KLAVYE TANITMA -->
+  <div id="calib" class="veil" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="cT">
+    <h2 id="cT"></h2><p id="cP"></p><div id="cK"></div>
+    <div class="mt wide"><i id="cL"></i></div><p id="cH" class="heardbig" role="status"></p>
+    <div class="row end"><button class="btn line" type="button" data-close>Kapat</button><button id="cSkip" class="btn line" type="button">Bu tuşu atla</button><button id="cGo" class="btn" type="button">Başla</button></div>
+  </div></div>
+
+  <!-- AYARLAR -->
+  <div id="settings" class="veil" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="setT">
+    <h2 id="setT">Ayarlar</h2>
+    <div class="set"><span>Nota adları</span><div class="seg sm" data-set="names"><button data-v="solfege">Do Re Mi</button><button data-v="letter">C D E</button><button data-v="off">Gizle</button></div></div>
+    <div class="set"><span>Parmak numaraları</span><div class="seg sm" data-set="fingers"><button data-v="on">Göster</button><button data-v="off">Gizle</button></div></div>
+    <div class="set"><span>Basılacak tuşu göster</span><div class="seg sm" data-set="hint"><button data-v="on">Hep</button><button data-v="stuck">Takılınca</button><button data-v="off">Hiç</button></div></div>
+    <div class="set"><span>Dinleme</span><div class="seg sm" data-set="strict"><button data-v="easy">Kolay kabul et</button><button data-v="normal">Normal</button><button data-v="strict">Tam doğru</button></div></div>
+    <div class="set"><span>Klavyenin tuş sayısı</span><div class="seg sm" data-set="size"><button data-v="88">88</button><button data-v="76">76</button><button data-v="61">61</button></div></div>
+    <div class="set"><span>Klavyenin sesi<br><small id="calInfo" class="mut"></small></span><button class="btn line" type="button" data-open="calib">Klavyemi tanıt</button></div>
+    <div class="set"><span>USB kablo (MIDI)<br><small id="midiInfo" class="mut"></small></span><button id="btnMidi" class="btn line" type="button">Kabloyla bağla</button></div>
+    <div class="row end"><button class="btn" type="button" data-close>Tamam</button></div>
+  </div></div>
+
+  <div id="toast" role="status"></div>
+
+  <script src="lib/jszip.min.js"></script>
+  <script src="js/model.js?v=20"></script>
+  <script src="js/songs.js?v=20"></script>
+  <script src="js/simplify.js?v=20"></script>
+  <script src="js/fingering.js?v=20"></script>
+  <script src="js/hands.js?v=20"></script>
+  <script src="js/analysis.js?v=20"></script>
+  <script src="js/audio.js?v=20"></script>
+  <script src="js/ear.js?v=20"></script>
+  <script src="js/follow.js?v=20"></script>
+  <script src="js/mic.js?v=20"></script>
+  <script src="js/lesson.js?v=20"></script>
+  <script src="js/stage.js?v=20"></script>
+  <script src="js/keys.js?v=20"></script>
+  <script src="js/calib.js?v=20"></script>
+  <script src="js/app.js?v=20"></script>
 </body>
 </html>

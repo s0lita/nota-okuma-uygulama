@@ -40,6 +40,7 @@
       const ctx = this.audio.ctx;
       this.fol = new NO.Follower(ctx.sampleRate, this.cb);
       this.fol.strict = this.strict;
+      this.apply();
       this.src = ctx.createMediaStreamSource(stream);
       this.sink = ctx.createGain();
       this.sink.gain.value = 0; // mikrofon hoparlöre verilmez
@@ -72,6 +73,16 @@
       const tr = stream.getAudioTracks()[0];
       if (tr) tr.onended = () => { if (this.on && run === this.run && this.cb.onLost) this.cb.onLost(); };
       return true;
+    }
+
+    /* "Klavyemi tanıt" sonucunu dinleyiciye uygula */
+    apply(p) {
+      if (p !== undefined) this.profile = p;
+      const q = this.profile, f = this.fol;
+      if (!f) return;
+      f.minPiano = q ? q.minPiano : null;
+      f.minLevel = q ? q.minLevel : 0;
+      if (q && q.tune) f.ear.tune = q.tune;
     }
 
     setStrict(s) { this.strict = s; if (this.fol) this.fol.strict = s; }
