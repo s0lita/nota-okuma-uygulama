@@ -30,7 +30,7 @@
     for (const k of ['wait', 'other', 'metro', 'names', 'fingers', 'unroll']) if (typeof S[k] !== 'boolean') S[k] = D[k];
   })();
 
-  const APP_VERSION = '18';
+  const APP_VERSION = '19';
   (function checkUpdate() {
     if (!/^https?:$/.test(location.protocol) || /claude\.ai|claudeusercontent/.test(location.host)) return;
     fetch('version.json?t=' + Date.now(), { cache: 'no-store' })

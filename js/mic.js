@@ -79,7 +79,7 @@
     feed(d) {
       const ear = this.fol.ear;
       // uygulama kendisi ses çıkarıyorsa onu piyano sanma
-      if (this.audio.ctx.currentTime < (this.audio.busyUntil || 0)) ear.muteUntil(ear.n + d.length);
+      if (this.audio.ctx.currentTime < (this.audio.busyUntil || 0) + this.audio.latency()) ear.muteUntil(ear.n + d.length);
       this.fol.push(d);
       let p = 0; for (let i = 0; i < d.length; i += 4) p = Math.max(p, Math.abs(d[i]));
       this.level = Math.max(p, this.level * 0.85);

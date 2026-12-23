@@ -223,6 +223,10 @@
       }
       const lk = new Look(Y, bin, L / sr, o, this.tune);
       lk.A = A; lk.B = B;
+      // penceresinin ilk ve ikinci yarısı: piyano sesi aynı perdede sürer, konuşma ve gürültü oynar
+      const half = L >> 1;
+      const [H1, H2] = this.pair(n - L, half, n - half, half);
+      lk.H1 = H1; lk.H2 = H2; lk.halfBins = 2.2 * sr / half / bin;
       return lk;
     }
   }
@@ -293,16 +297,52 @@
       });
     }
 
+    /* bu nota için "piyano sesi mi" ölçüleri */
+    feats(m) {
+      const f = hz(m), B = 0.0001 * Math.pow(2, Math.abs(m - 45) / 14), A = this.A, bin = this.bin;
+      let W = 0, ton = 0, off = 0, stab = 0, strong = 0, best = 0, own = 0;
+      for (let h = 1; h <= 8; h++) {
+        const fh = h * f * Math.sqrt(1 + B * h * h); if (fh > 5000) break;
+        const c = fh / bin, r = Math.max(3, c * 0.04);
+        // yarım sesin ötesine kadar en yüksek nokta: nota merkezinden ne kadar uzakta
+        let pk = 0, at = 0; for (let k = Math.max(1, Math.floor(c - r)); k <= c + r && k < A.length; k++) { const v = A[k] - this.B[k]; if (v > pk) { pk = v; at = k; } }
+        if (!pk) continue;
+        const v = this.peak(A, fh), arr = [];
+        const wide = Math.max(12, c * 0.12);
+        for (let k = Math.max(1, Math.floor(c - wide)); k <= c + wide && k < A.length; k++) arr.push(A[k]);
+        arr.sort((x, y) => x - y);
+        const t = Math.min(45, 10 * Math.log10((v + 1e-20) / (arr[arr.length >> 2] + 1e-20)));
+        const p1 = this.peak(this.H1, fh), p2 = this.peak(this.H2, fh);
+        const w = Math.sqrt(v);
+        W += w; ton += w * t; off += w * Math.min(1, Math.abs(at / c - 1) / 0.03); stab += w * Math.min(15, Math.abs(10 * Math.log10((p2 + 1e-20) / (p1 + 1e-20)) + 1));
+        if (t > 20 && Math.abs(at / c - 1) < 0.013) strong++;
+        if (h <= 2) best = Math.max(best, t);
+        const hw = Math.ceil(2 / this.len / bin); for (let k = Math.max(1, Math.round(c) - hw); k <= c + hw && k < A.length; k++) own += Math.max(0, A[k] - this.B[k]);
+      }
+      if (this.all == null) { let x = 0; for (let k = Math.ceil(60 / bin); k < A.length; k++) x += Math.max(0, A[k] - this.B[k]); this.all = x; }
+      return W ? [ton / W, off / W, stab / W, strong, best, Math.log10(own / (this.all + 1e-20) + 1e-3)] : null;
+    }
+
+    /* Piyano sesine benzerlik puanı (gerçek piyano kayıtları ile konuşma, oda gürültüsü ve tıkırtı karşılaştırılarak öğrenildi) */
+    piano(m) {
+      this.pc = this.pc || new Map();
+      if (!this.pc.has(m)) {
+        const q = this.feats(m);
+        this.pc.set(m, q ? -0.0834 * q[0] - 4.215 * q[1] - 0.1583 * q[2] + 2.253 * q[3] + 0.0832 * q[4] + 1.086 * Math.max(-1.5, Math.min(0, q[5])) - 0.43 : -9);
+      }
+      return this.pc.get(m);
+    }
+
     /* notanın ilk harmoniklerinde: vuruş sonrası/öncesi güç oranı (dB) ve yeni sesin o anki en güçlü sese göre payı (dB) */
     rise(m) {
       const f = hz(m), B = 0.0001 * Math.pow(2, Math.abs(m - 45) / 14);
-      let a = 0, b = 0;
-      for (let h = 1; h <= 6; h++) { const fh = h * f * Math.sqrt(1 + B * h * h); if (fh > 6000) break; a += this.peak(this.A, fh); b += this.peak(this.B, fh); }
+      let a = 0, b = 0, a1 = 0, b1 = 0; // a1, b1: bir oktav yukarıdaki notayla ortak olmayan harmonikler
+      for (let h = 1; h <= 6; h++) { const fh = h * f * Math.sqrt(1 + B * h * h); if (fh > 6000) break; const x = this.peak(this.A, fh), y = this.peak(this.B, fh); a += x; b += y; if (h % 2 && h <= 3) { a1 += x; b1 += y; } }
       if (this.maxA == null) { let x = 0; for (const v of this.A) if (v > x) x = v; for (const v of this.B) if (v > x) x = v; this.maxA = x; }
       // tuş bırakılınca ses yanındaki yarım seslere "yayılır"; bu yeni nota değildir
       let nb = 0, own = 0;
       for (let h = 1; h <= 2; h++) { own += this.peak(this.A, h * f); nb += Math.max(this.peak(this.B, h * f * 1.0595), this.peak(this.B, h * f / 1.0595)); }
-      return { leak: 10 * Math.log10((nb + 1e-20) / (own + 1e-20)), up: 10 * Math.log10((a + 1e-20) / (b + 1e-20)), rel: 10 * Math.log10(Math.max(a - b, 1e-20) / (this.maxA + 1e-20)) };
+      return { leak: 10 * Math.log10((nb + 1e-20) / (own + 1e-20)), odd: 10 * Math.log10((a1 + 1e-20) / (b1 + 1e-20)), up: 10 * Math.log10((a + 1e-20) / (b + 1e-20)), rel: 10 * Math.log10(Math.max(a - b, 1e-20) / (this.maxA + 1e-20)) };
     }
 
     /* akorda gevşek kanıt: nota yeni seste var ama tek başına öne çıkmıyor */

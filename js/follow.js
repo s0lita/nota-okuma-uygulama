@@ -6,6 +6,8 @@
 (function (NO) {
   'use strict';
 
+  const CLEAR = 6; // piyano puanı bunun üstündeyse tek bakış yeter
+
   class Follower {
     constructor(sr, cb, opts) {
       this.ear = new NO.Ear(sr, opts);
@@ -25,18 +27,32 @@
     /* Bu vuruşta m notasına gerçekten yeni basıldığına güven (gerçek piyano kayıtlarıyla ayarlandı).
        Az önce çalınan nota yeniden sayılacaksa daha kesin kanıt ister: çınlama ikinci vuruş sanılmasın. */
     sure(on, sp, m, add) {
+      // önce: bu ses gerçekten piyano mu? Konuşma, tıkırtı ve gürültü burada elenir.
+      // Bir süredir piyano duyulmadıysa daha da emin olmak gerekir.
+      const cold = this.lastHit == null || on.at - this.lastHit > 4 * this.ear.sr;
+      const pn = sp.piano(m), min = (this.strict === 'strict' ? 3 : this.strict === 'easy' ? 1 : 2) + (cold ? 1 : 0);
+      if (pn < min) { on.seen.delete(m); return false; }
+      // çok net değilse bir sonraki bakışta (30 ms sonra) da aynı nota duyulmalı: konuşmanın perdesi kayar, piyanonunki durur
+      if (!on.seen.has(m)) on.seen.set(m, sp.n);
+      if (pn < CLEAR && on.seen.get(m) === sp.n && !on.last) return false;
       const r = sp.rise(m);
       const c = 0.29 * Math.max(-6, Math.min(30, r.up)) + 30 * Math.min(0.5, on.strength) + 0.02 * Math.max(-30, r.rel) - 3.6 - (r.leak > 5 ? 3 : 0);
       const t = this.recent.get(m), again = t != null && on.at - t.at < 2.5 * this.ear.sr;
       if (again && (on.at - t.at < 0.09 * this.ear.sr || on.at < t.end + 0.04 * this.ear.sr)) return false; // o vuruşta zaten sayıldı
+      // Basılı tutulan nota dalgalanabilir (dijital klavyelerde çok olur); yeni basış ise belirgin bir darbeyle gelir
+      const up = Math.max(r.up, r.odd);
+      if (again && (up < 5 || up + 40 * on.strength < 11)) return false;
       const base = this.strict === 'strict' ? 0.7 : this.strict === 'easy' ? -0.5 : 0;
-      return c > base + (again ? 2 : 0) + (add || 0);
+      return c > base + (again ? 1 : 0) + (add || 0);
     }
 
-    count(on, m) { on.used.add(m); this.recent.set(m, { at: on.at, end: on.end != null ? on.end : this.ear.n }); }
+    count(on, m) { this.lastHit = on.at; on.used.add(m); this.recent.set(m, { at: on.at, end: on.end != null ? on.end : this.ear.n }); }
 
     look(e) {
       const on = e.onset, sp = e.spec, cb = this.cb;
+      on.seen = on.seen || new Map();
+      on.last = false;
+      sp.n = e.age;
       let exp = cb.getExpected ? cb.getExpected() : null;
       if (!exp) {
         if (e.age > 0.17 && !on.told && on.strength > 0.05) { const h = sp.solve([], 4).filter((x) => x.rel > 0.4 && this.sure(on, sp, x.midi, 0.5)).map((x) => x.midi); if (h.length) { on.told = true; h.forEach((m) => this.count(on, m)); cb.onHear(h); } }
@@ -68,7 +84,7 @@
 
       // atlama: çalan devam ettiyse yetiş. Art arda vuruşlar sıradaki gruplara art arda uyuyorsa oraya geçilir.
       const nx = exp.next || [];
-      if (nx.length && e.age > 0.13 && on.strength > 0.07) {
+      if (nx.length && this.strict !== 'strict' && this.lastHit != null && on.at - this.lastHit < 20 * this.ear.sr && e.age > 0.13 && on.strength > 0.07) {
         const half = sure.length >= n / 2 && sure.length > 0;
         if (on.strength > 0.06 && this.lostId !== on.id) { this.lostId = on.id; this.lost++; }
         const reach = Math.min(nx.length, this.lost >= 10 ? 60 : this.lost >= 4 ? 18 : 5);
@@ -81,10 +97,10 @@
             free = free || new Set(sp.solve([], 6).map((x) => x.midi));
             if (g.filter((m) => free.has(m)).length < g.length * 0.75) continue;
           }
-          if (sp.check(g).filter((m) => this.sure(on, sp, m, 1.5)).length < Math.max(1, Math.ceil(g.length * 0.75))) continue;
+          if (sp.check(g).filter((m) => sp.piano(m) > 6 && this.sure(on, sp, m, 1.5)).length < Math.max(1, Math.ceil(g.length * 0.75))) continue;
           let run = 1;
           for (const h of this.ahead) if (h.id < on.id && (on.at > h.end - 0.03 * this.ear.sr || (h.str > 0.12 && on.strength > 0.12 && on.at - h.at > 0.07 * this.ear.sr)) && h.j < j && h.j >= j - 2) run = Math.max(run, h.run + 1);
-          if (run >= (j <= 2 ? 2 : j <= 6 ? 3 : 4) || (j === 0 && half)) { g.forEach((m) => this.count(on, m)); on.hit = true; cb.onSkip(j + 2); return; }
+          if (run >= (j <= 6 ? 3 : 4) || (j === 0 && half)) { g.forEach((m) => this.count(on, m)); on.hit = true; cb.onSkip(j + 2); return; }
           const old = this.ahead.find((h) => h.id === on.id && h.j === j);
           if (old) old.run = Math.max(old.run, run); else this.ahead.push({ id: on.id, at: on.at, str: on.strength, end: on.end != null ? on.end : this.ear.n, j, run });
         }
@@ -93,7 +109,7 @@
       // yanlış nota: vuruş belirgin, beklenen hiçbir şey yok, aynı perde iki bakışta da en güçlü
       if (on.strength > 0.06 && e.age > 0.16 && !on.wrong) {
         const top = sp.solve([], 1)[0];
-        if (top && top.midi === on.top && this.sure(on, sp, top.midi, 1.5) && !all.has(top.midi) && !(exp.prev || []).includes(top.midi) && ![12, 19, 24].some((d) => all.has(top.midi - d) || all.has(top.midi + d) && exp.ok.has(top.midi + d))) {
+        if (top && top.midi === on.top && sp.piano(top.midi) > 4 && this.sure(on, sp, top.midi, 1.5) && !all.has(top.midi) && !(exp.prev || []).includes(top.midi) && ![12, 19, 24].some((d) => all.has(top.midi - d) || all.has(top.midi + d) && exp.ok.has(top.midi + d))) {
           if (++on.topN >= 2) { on.wrong = true; cb.onWrong(top.midi); }
         } else { on.top = top ? top.midi : null; on.topN = 0; }
       }
