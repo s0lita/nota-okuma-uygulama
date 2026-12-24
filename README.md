@@ -4,6 +4,7 @@ Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalı
 
 - **Akan nota:** gerçek nota yazısı (kiriş, sus, donanım), nota adları, parmak numaraları, "elini kaydır" işaretleri.
 - **Hangi Do:** Do'lar numaralı (Do 4 = Orta Do); ayarlardan her notada gösterilebilir ya da kapatılabilir.
+- **Ekran rengi:** koyu (varsayılan), krem ya da beyaz; ayarlardan seçilir.
 - **Isınma ve Nota bul:** beş parmak, Do majör gamı, ilk akorlar ve nota okuma oyunu; hata yapılan ölçüler için "Zorlandığın yeri çalış".
 - **Adım adım:** her şarkı küçük bölümlere ayrılır; bölümde sağ el → sol el → iki el, sonunda tamamı. Yıldızlar kaydedilir.
 - **Üç çalışma biçimi:** Dinle, Beni bekle (doğru nota basılana kadar durur), Tempoda (zaman akar, erken/geç söyler).
