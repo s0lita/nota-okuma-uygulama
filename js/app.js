@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '22';
+  const VERSION = '23';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -20,8 +20,8 @@
   }
 
   /* ---------- ayarlar ---------- */
-  const DEF = { names: 'solfege', oct: 'on', fingers: 'on', hint: 'on', strict: 'normal', size: '88', theme: 'warm' };
-  const OK = { names: ['solfege', 'letter', 'off'], oct: ['on', 'all', 'off'], fingers: ['on', 'off'], hint: ['on', 'stuck', 'off'], strict: ['easy', 'normal', 'strict'], size: ['88', '76', '61'], theme: ['warm', 'dark', 'light'] };
+  const DEF = { names: 'solfege', oct: 'on', fingers: 'on', hint: 'on', strict: 'normal', size: '88', color: 'dark' };
+  const OK = { names: ['solfege', 'letter', 'off'], oct: ['on', 'all', 'off'], fingers: ['on', 'off'], hint: ['on', 'stuck', 'off'], strict: ['easy', 'normal', 'strict'], size: ['88', '76', '61'], color: ['dark', 'warm', 'light'] };
   const S = Object.assign({}, DEF, store.get('kn2-set', {}));
   for (const k in DEF) if (!OK[k].includes(S[k])) S[k] = DEF[k];
   const style = () => (S.names === 'letter' ? 'letter' : 'solfege');
@@ -198,7 +198,7 @@
   $('btnMidi').onclick = () => openMidi();
   $('btnConn').onclick = () => { if (midiN) toast('Klavye kabloyla bağlı.'); else openCal(); };
   function applyLook() {
-    document.documentElement.dataset.theme = S.theme; NO.stageTheme(S.theme);
+    document.documentElement.dataset.theme = S.color; NO.stageTheme(S.color);
     const q = !!(L.step && L.step.quiz);
     NO.Hands.firstDo = S.size === '88' ? 1 : 2;
     stage.opts = { names: S.names !== 'off' && !q, fingers: S.fingers === 'on' && !q, style: style(), oct: S.oct };

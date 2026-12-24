@@ -11,10 +11,10 @@
   const SHARPS = [3, 0, 4, 1, 5, 2, 6], FLATS = [6, 2, 5, 1, 4, 0, 3];
   const THEME = {
     warm: { paper: '#f6f0e1', R: '#1c62be', L: '#c0500c', ink: '#2b2a24', soft: '#8c8572', line: '#b9ae97', ok: '#12814b', bad: '#c93434', now: '#f7bf2e' },
-    dark: { paper: '#1a272b', R: '#74b0ff', L: '#ff9c57', ink: '#e6ebea', soft: '#87989c', line: '#56696f', ok: '#52d495', bad: '#ff8276', now: '#ffcf4a' },
+    dark: { paper: '#131b1e', R: '#74b0ff', L: '#ff9c57', ink: '#e6ebea', soft: '#87989c', line: '#56696f', ok: '#52d495', bad: '#ff8276', now: '#ffcf4a' },
     light: { paper: '#ffffff', R: '#1f6fd6', L: '#d9661a', ink: '#17262b', soft: '#8b9a9f', line: '#b3bfc2', ok: '#159a5b', bad: '#d43c3c', now: '#ffcf4a' },
   };
-  const COL = Object.assign({}, THEME.warm);
+  const COL = Object.assign({}, THEME.dark);
   NO.stageTheme = (t) => Object.assign(COL, THEME[t]);
   // [süre, baş, bayrak sayısı, nokta]
   const VALS = [[4, 'whole', 0, 0], [3, 'half', 0, 1], [2, 'half', 0, 0], [1.5, 'black', 0, 1], [1, 'black', 0, 0], [0.75, 'black', 1, 1], [0.5, 'black', 1, 0], [0.375, 'black', 2, 1], [0.25, 'black', 2, 0], [0.125, 'black', 3, 0]];
