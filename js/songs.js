@@ -166,16 +166,22 @@
     },
   ];
 
-  /* Nota bul: rastgele notalar; adları gizlidir, okuyup basman gerekir */
-  NO.quiz = function (kind) {
-    const POOL = { R: ['C4', 'D4', 'E4', 'F4', 'G4', 'A4', 'B4', 'C5'], L: ['C3', 'D3', 'E3', 'F3', 'G3', 'A3', 'B3'] };
+  /* Nota bul: rastgele notalar; adları gizlidir, okuyup basman gerekir.
+     weight(midi): karıştırılan notalar daha sık sorulsun; extra: aralığın dışındaki zorlanılan notalar */
+  const NM = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  NO.quiz = function (kind, weight, extra) {
+    const POOL = { R: [60, 62, 64, 65, 67, 69, 71, 72], L: [48, 50, 52, 53, 55, 57, 59] };
+    for (const m of extra || []) { const h = m >= 60 ? 'R' : 'L'; if (m >= 36 && m <= 84 && !POOL[h].includes(m)) POOL[h].push(m); }
     const R = [], L = [];
-    let last = '';
+    let last = 0;
     for (let i = 0; i < 12; i++) {
       const h = kind === 'both' ? (Math.random() < 0.5 ? 'R' : 'L') : kind;
-      const p = POOL[h].filter((x) => x !== last);
-      last = p[Math.floor(Math.random() * p.length)];
-      (h === 'R' ? R : L).push(last + ':1'); (h === 'R' ? L : R).push('r:1');
+      const p = POOL[h].filter((x) => x !== last), w = p.map((m) => (weight ? weight(m) : 1));
+      let r = Math.random() * w.reduce((a, b) => a + b, 0), k = 0;
+      while (k < p.length - 1 && (r -= w[k]) > 0) k++;
+      last = p[k];
+      const t = NM[last % 12] + (Math.floor(last / 12) - 1) + ':1';
+      (h === 'R' ? R : L).push(t); (h === 'R' ? L : R).push('r:1');
     }
     const bars = (a) => [0, 4, 8].map((i) => a.slice(i, i + 4).join(' '));
     return build({ title: 'Nota bul', tempo: 60, R: bars(R), L: bars(L) });

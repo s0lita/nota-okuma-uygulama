@@ -45,6 +45,8 @@
       if (again && (on.at - t.at < 0.09 * this.ear.sr || on.at < t.end + 0.04 * this.ear.sr)) return false; // o vuruşta zaten sayıldı
       // Basılı tutulan nota dalgalanabilir (dijital klavyelerde çok olur); yeni basış ise belirgin bir darbeyle gelir
       const up = Math.max(r.up, r.odd);
+      // Ritim dersi: hep aynı tuş çalınır. Net bir piyano sesi ve belirgin bir darbe yeter, yükseliş aranmaz
+      if (this.solo && pn > CLEAR && on.strength > 0.25) return true;
       // Tempoda notanın zamanı bellidir: net duyulan tekrar için daha az kanıt yeter
       const timed = this.timed && pn > CLEAR;
       if (again && (timed ? up < 3 : up < 5 || up + 40 * on.strength < 11)) return false;
@@ -60,7 +62,7 @@
       on.last = false;
       sp.n = e.age;
       let exp = cb.getExpected ? cb.getExpected((this.ear.n - on.at) / this.ear.sr) : null;
-      this.timed = !!(exp && exp.timed);
+      this.timed = !!(exp && exp.timed); this.solo = !!(exp && exp.solo);
       on.peak = Math.max(on.peak || 0, this.ear.level);
       if (on.peak < this.minLevel) {
         // hep kısık ama beklenen nota net geliyorsa tablet uzaklaşmıştır: eşiği kendiliğinden düşür

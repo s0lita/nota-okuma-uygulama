@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=24">
+  <link rel="stylesheet" href="css/style.css?v=25">
 </head>
 <body>
   <!-- ANA SAYFA -->
@@ -30,9 +30,11 @@
     </section>
     <div class="row between wrap"><h2>Isınma</h2><p id="today" class="mut"></p></div>
     <div id="warm" class="grid"></div>
-    <h2>Başlangıç şarkıları</h2>
-    <div id="songs" class="grid"></div>
-    <div class="row between"><h2>Benim şarkılarım</h2><button id="btnAdd" class="btn line" type="button">Şarkı ekle</button></div>
+    <h2>Ritim</h2>
+    <div id="rhythm" class="grid"></div>
+    <h2>Şarkılar</h2>
+    <div id="songs"></div>
+    <div id="mineH" class="row between"><h2>Benim şarkılarım</h2><button id="btnAdd" class="btn line" type="button">Şarkı ekle</button></div>
     <input id="file" type="file" multiple hidden accept=".mid,.midi,.kar,.xml,.musicxml,.mxl,audio/midi,audio/x-midi">
     <p id="err" class="err" role="alert" hidden></p>
     <div id="mine" class="grid"></div>
@@ -47,6 +49,7 @@
       <p id="sInfo" class="mut"></p>
     </div>
     <button id="btnGo" class="btn big" type="button"></button>
+    <section id="plan" class="card day" hidden></section>
     <div id="steps"></div>
   </main>
 
@@ -101,20 +104,21 @@
   <div id="toast" role="status"></div>
 
   <script src="lib/jszip.min.js"></script>
-  <script src="js/model.js?v=24"></script>
-  <script src="js/songs.js?v=24"></script>
-  <script src="js/simplify.js?v=24"></script>
-  <script src="js/fingering.js?v=24"></script>
-  <script src="js/hands.js?v=24"></script>
-  <script src="js/analysis.js?v=24"></script>
-  <script src="js/audio.js?v=24"></script>
-  <script src="js/ear.js?v=24"></script>
-  <script src="js/follow.js?v=24"></script>
-  <script src="js/mic.js?v=24"></script>
-  <script src="js/lesson.js?v=24"></script>
-  <script src="js/stage.js?v=24"></script>
-  <script src="js/keys.js?v=24"></script>
-  <script src="js/calib.js?v=24"></script>
-  <script src="js/app.js?v=24"></script>
+  <script src="js/model.js?v=25"></script>
+  <script src="js/songs.js?v=25"></script>
+  <script src="js/repertoire.js?v=25"></script>
+  <script src="js/simplify.js?v=25"></script>
+  <script src="js/fingering.js?v=25"></script>
+  <script src="js/hands.js?v=25"></script>
+  <script src="js/analysis.js?v=25"></script>
+  <script src="js/audio.js?v=25"></script>
+  <script src="js/ear.js?v=25"></script>
+  <script src="js/follow.js?v=25"></script>
+  <script src="js/mic.js?v=25"></script>
+  <script src="js/lesson.js?v=25"></script>
+  <script src="js/stage.js?v=25"></script>
+  <script src="js/keys.js?v=25"></script>
+  <script src="js/calib.js?v=25"></script>
+  <script src="js/app.js?v=25"></script>
 </body>
 </html>

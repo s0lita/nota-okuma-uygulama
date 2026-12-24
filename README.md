@@ -4,6 +4,10 @@ Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalı
 
 - **Akan nota:** gerçek nota yazısı (kiriş, sus, donanım), nota adları, parmak numaraları, "elini kaydır" işaretleri.
 - **Hangi Do:** Do'lar numaralı (Do 4 = Orta Do); ayarlardan her notada gösterilebilir ya da kapatılabilir.
+- **Ritim:** tek tuşla altı ders; zamanında basma ve notayı yeterince tutma ölçülür.
+- **Bugünün planı:** uzun şarkıyı günlük parçalara böler, zorlanılan adımı ertesi gün tekrar ettirir.
+- **Karıştırılan notalar:** hangi notalarda takıldığını hatırlar, "Nota bul" onları daha sık sorar.
+- **Kendini dinle:** çalışın bellekte kaydedilir, aslıyla karşılaştırılır; tabletten çıkmaz.
 - **İnternetsiz:** bir kez açıldıktan sonra internet yokken de çalışır (`sw.js`); yeni sürüm çıkınca kendini yeniler.
 - **Ekran rengi:** koyu (varsayılan), krem ya da beyaz; ayarlardan seçilir.
 - **Isınma ve Nota bul:** beş parmak, Do majör gamı, ilk akorlar ve nota okuma oyunu; hata yapılan ölçüler için "Zorlandığın yeri çalış".

@@ -254,9 +254,9 @@
       const L = this.lay[h], ord = q.notes.slice().reverse();
       c.textAlign = 'center';
       if (this.opts.names) ord.slice(0, 4).forEach((n, k) => {
-        const t = NO.noteName(n, this.opts.style), y = (L.ny + k * 1.55) * g, fs = Math.max(11, 1.3 * g);
+        const cnt = this.opts.count, t = cnt ? NO.countLabel(this.score, n) : NO.noteName(n, this.opts.style), y = (L.ny + k * 1.55) * g, fs = Math.max(11, 1.3 * g);
         // hangi Do: küçük numara (Do₄ = Orta Do)
-        const o = this.opts.oct === 'all' || (this.opts.oct === 'on' && n.midi % 12 === 0) ? String(n.octave) : '';
+        const o = cnt ? '' : this.opts.oct === 'all' || (this.opts.oct === 'on' && n.midi % 12 === 0) ? String(n.octave) : '';
         c.font = '700 ' + fs + 'px system-ui, sans-serif';
         const tw = c.measureText(t).width, ow = o ? fs * 0.5 : 0;
         const put = () => { c.textAlign = 'left'; c.fillText(t, x - (tw + ow) / 2, y); if (o) { c.font = '700 ' + fs * 0.74 + 'px system-ui, sans-serif'; c.fillText(o, x - (tw + ow) / 2 + tw + fs * 0.05, y + fs * 0.16); } c.textAlign = 'center'; };

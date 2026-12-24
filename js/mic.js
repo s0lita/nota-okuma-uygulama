@@ -93,7 +93,8 @@
       // uygulama kendisi ses çıkarıyorsa onu piyano sanma
       if (this.audio.ctx.currentTime < (this.audio.busyUntil || 0) + this.audio.latency()) ear.muteUntil(ear.n + d.length);
       this.fol.push(d);
-      let p = 0; for (let i = 0; i < d.length; i += 4) p = Math.max(p, Math.abs(d[i]));
+      let p = 0, q = 0; for (let i = 0; i < d.length; i += 4) { p = Math.max(p, Math.abs(d[i])); q += d[i] * d[i]; }
+      if (this.cb.onLevel) this.cb.onLevel(Math.sqrt((q * 4) / d.length), d.length / this.audio.ctx.sampleRate);
       this.level = Math.max(p, this.level * 0.85);
       this.peak = Math.max(this.peak, p);
     }

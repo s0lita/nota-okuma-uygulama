@@ -11,7 +11,7 @@
         e.preventDefault();
         const m = +k.dataset.m; held.set(e.pointerId, k); k.classList.add('down'); cb.down(m);
       });
-      const up = (e) => { const k = held.get(e.pointerId); if (k) { held.delete(e.pointerId); k.classList.remove('down'); } };
+      const up = (e) => { const k = held.get(e.pointerId); if (k) { held.delete(e.pointerId); k.classList.remove('down'); if (cb.up) cb.up(+k.dataset.m); } };
       for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, up);
       el.addEventListener('contextmenu', (e) => e.preventDefault());
     }
