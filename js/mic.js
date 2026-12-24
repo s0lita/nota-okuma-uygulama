@@ -69,7 +69,7 @@
       this.node.connect(this.sink);
       this.level = this.peak = 0;
       this.on = true;
-      this.startedAt = Date.now();
+      this.fedAt = performance.now(); // en son ses parçasının geldiği an
       const tr = stream.getAudioTracks()[0];
       if (tr) tr.onended = () => { if (this.on && run === this.run && this.cb.onLost) this.cb.onLost(); };
       return true;
@@ -88,6 +88,7 @@
     setStrict(s) { this.strict = s; if (this.fol) this.fol.strict = s; }
 
     feed(d) {
+      this.fedAt = performance.now();
       const ear = this.fol.ear;
       // uygulama kendisi ses çıkarıyorsa onu piyano sanma
       if (this.audio.ctx.currentTime < (this.audio.busyUntil || 0) + this.audio.latency()) ear.muteUntil(ear.n + d.length);

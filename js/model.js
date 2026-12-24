@@ -389,7 +389,7 @@
   /* ---------- MXL (sıkıştırılmış MusicXML) ---------- */
   async function parseMXL(buffer, fileName) {
     if (!window.JSZip) throw new Error('Sıkıştırılmış dosya açıcı yüklenemedi. İnternet bağlantını kontrol et.');
-    const zip = await window.JSZip.loadAsync(buffer);
+    const zip = await window.JSZip.loadAsync(buffer).catch(() => { throw new Error('Dosya bozuk ya da yarım inmiş. Yeniden indirip dene.'); });
     let path = null;
     const container = zip.file('META-INF/container.xml');
     if (container) {

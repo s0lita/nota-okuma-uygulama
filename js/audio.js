@@ -27,8 +27,8 @@
       const next = () => {
         const nm = names.shift();
         if (!nm) return Promise.resolve();
-        return fetch((NO.AUDIO_BASE || 'audio/piano/') + nm + '.mp3')
-          .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+        const get = () => fetch((NO.AUDIO_BASE || 'audio/piano/') + nm + '.mp3').then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+        return get().catch(() => new Promise((res) => setTimeout(res, 2500)).then(get)) // bağlantı koptuysa bir kez daha dene
           .then(decode)
           .then((buf) => { this.samples.set(sampleMidi(nm), buf); })
           .catch(() => { failed++; })
