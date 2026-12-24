@@ -9,7 +9,13 @@
   const STAFF = { R: { top: 38, bot: 30, mid: 34 }, L: { top: 26, bot: 18, mid: 22 } };
   const KEYPOS = { R: { s: [38, 35, 39, 36, 33, 37, 34], f: [34, 37, 33, 36, 32, 35, 31] }, L: { s: [24, 21, 25, 22, 19, 23, 20], f: [20, 23, 19, 22, 18, 21, 17] } };
   const SHARPS = [3, 0, 4, 1, 5, 2, 6], FLATS = [6, 2, 5, 1, 4, 0, 3];
-  const COL = { R: '#1f6fd6', L: '#d9661a', ink: '#17262b', soft: '#8b9a9f', line: '#b3bfc2', ok: '#159a5b', bad: '#d43c3c', now: '#ffcf4a' };
+  const THEME = {
+    warm: { paper: '#f6f0e1', R: '#1c62be', L: '#c0500c', ink: '#2b2a24', soft: '#8c8572', line: '#b9ae97', ok: '#12814b', bad: '#c93434', now: '#f7bf2e' },
+    dark: { paper: '#1a272b', R: '#74b0ff', L: '#ff9c57', ink: '#e6ebea', soft: '#87989c', line: '#56696f', ok: '#52d495', bad: '#ff8276', now: '#ffcf4a' },
+    light: { paper: '#ffffff', R: '#1f6fd6', L: '#d9661a', ink: '#17262b', soft: '#8b9a9f', line: '#b3bfc2', ok: '#159a5b', bad: '#d43c3c', now: '#ffcf4a' },
+  };
+  const COL = Object.assign({}, THEME.warm);
+  NO.stageTheme = (t) => Object.assign(COL, THEME[t]);
   // [süre, baş, bayrak sayısı, nokta]
   const VALS = [[4, 'whole', 0, 0], [3, 'half', 0, 1], [2, 'half', 0, 0], [1.5, 'black', 0, 1], [1, 'black', 0, 0], [0.75, 'black', 1, 1], [0.5, 'black', 1, 0], [0.375, 'black', 2, 1], [0.25, 'black', 2, 0], [0.125, 'black', 3, 0]];
   const near = (a, b) => Math.abs(a - b) < 0.03;
@@ -193,7 +199,7 @@
     /* sabit duran anahtarlar */
     head(Y0, Y1) {
       const c = this.cx, g = this.g, w = this.headW;
-      const gr = c.createLinearGradient(w - 1.6 * g, 0, w, 0); gr.addColorStop(0, '#fff'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      const gr = c.createLinearGradient(w - 1.6 * g, 0, w, 0); gr.addColorStop(0, COL.paper); gr.addColorStop(1, COL.paper + '00');
       c.fillStyle = gr; c.fillRect(0, -this.off, w, this.h);
       c.textAlign = 'left';
       const m = this.score.measures[0], f = this.score.fifths;
@@ -254,14 +260,14 @@
         c.font = '700 ' + fs + 'px system-ui, sans-serif';
         const tw = c.measureText(t).width, ow = o ? fs * 0.5 : 0;
         const put = () => { c.textAlign = 'left'; c.fillText(t, x - (tw + ow) / 2, y); if (o) { c.font = '700 ' + fs * 0.74 + 'px system-ui, sans-serif'; c.fillText(o, x - (tw + ow) / 2 + tw + fs * 0.05, y + fs * 0.16); } c.textAlign = 'center'; };
-        if (NO.isBlack(n.midi)) { const w = tw + ow + 0.7 * g; c.fillStyle = COL.ink; rr(c, x - w / 2, y - fs * 0.92, w, fs * 1.2, fs * 0.3); c.fill(); c.fillStyle = '#fff'; } else c.fillStyle = colOf(n);
+        if (NO.isBlack(n.midi)) { const w = tw + ow + 0.7 * g; c.fillStyle = COL.ink; rr(c, x - w / 2, y - fs * 0.92, w, fs * 1.2, fs * 0.3); c.fill(); c.fillStyle = COL.paper; } else c.fillStyle = colOf(n);
         put();
       });
       if (this.opts.fingers) ord.slice(0, 4).forEach((n, k, a) => {
         if (!n.finger) return;
         const y = (L.fy - (a.length - 1 - k) * 1.75) * g, r = Math.max(8, 0.82 * g);
         c.fillStyle = COL[h]; c.globalAlpha = a0 * (n.shift ? 1 : 0.13); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.globalAlpha = a0;
-        c.fillStyle = n.shift ? '#fff' : COL[h]; c.font = '700 ' + r * 1.45 + 'px system-ui, sans-serif'; c.fillText(n.finger, x, y + r * 0.52);
+        c.fillStyle = n.shift ? COL.paper : COL[h]; c.font = '700 ' + r * 1.45 + 'px system-ui, sans-serif'; c.fillText(n.finger, x, y + r * 0.52);
       });
     }
 
