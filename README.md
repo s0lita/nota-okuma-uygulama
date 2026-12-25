@@ -8,6 +8,7 @@ Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalı
 - **Bugünün planı:** uzun şarkıyı günlük parçalara böler, zorlanılan adımı ertesi gün tekrar ettirir.
 - **Karıştırılan notalar:** hangi notalarda takıldığını hatırlar, "Nota bul" onları daha sık sorar.
 - **Kendini dinle:** çalışın bellekte kaydedilir, aslıyla karşılaştırılır; tabletten çıkmaz.
+- **Klavyenin tınısı:** tek nota çalarken her tuşun sesi öğrenilir; oktav gibi iç içe tınlayan notalarda ikinci tuşa gerçekten basılıp basılmadığı böyle anlaşılır.
 - **İnternetsiz:** bir kez açıldıktan sonra internet yokken de çalışır (`sw.js`); yeni sürüm çıkınca kendini yeniler.
 - **Ekran rengi:** koyu (varsayılan), krem ya da beyaz; ayarlardan seçilir.
 - **Isınma ve Nota bul:** beş parmak, Do majör gamı, ilk akorlar ve nota okuma oyunu; hata yapılan ölçüler için "Zorlandığın yeri çalış".

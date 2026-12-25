@@ -126,7 +126,8 @@
           const on = { id: ++this.id, at: Math.max(0, Math.round(at)), step: 0, used: new Set(), strength: f1 };
           for (const x of this.onsets.slice()) {
             if (x.strength >= f1) continue;
-            if (at - x.at < 0.08 * sr) { on.at = x.at; on.B = x.B; x.used.forEach((m) => on.used.add(m)); x.end = 0; } // yayılmış akor: tek vuruş say
+            if (at - x.at < 0.08 * sr && x.strength < 0.35 * f1 && !x.used.size) x.end = 0; // tuş bırakma tıkırtısı: yeni vuruşa karıştırma
+            else if (at - x.at < 0.08 * sr) { on.at = x.at; on.B = x.B; x.used.forEach((m) => on.used.add(m)); x.end = 0; } // yayılmış akor: tek vuruş say
             else if (x.end == null) x.end = on.at; // eski (daha zayıf) vuruşa yeni notanın sesi karışmasın
           }
           this.onsets = this.onsets.filter((x) => x.end !== 0);
@@ -293,6 +294,12 @@
           const odd = this.part(d, 1) + this.part(d, 3) + this.part(d, 5), even = this.part(d, 2) + this.part(d, 4) + this.part(d, 6);
           if (odd > o.oddHigh * even) return false;
         }
+        // aslında bir oktav + beşli aşağısı mı çalındı: onun üçe bölünmeyen harmonikleri doludur
+        const e = m - 19;
+        if (e >= LO && !expected.some((x) => x !== m && x >= e - 24 && x <= m + 12)) {
+          const oth = this.part(e, 1) + this.part(e, 2) + this.part(e, 4) + this.part(e, 5), own = this.part(e, 3) + this.part(e, 6);
+          if (oth > 0.8 * own) return false;
+        }
         return true;
       });
     }
@@ -342,7 +349,28 @@
       // tuş bırakılınca ses yanındaki yarım seslere "yayılır"; bu yeni nota değildir
       let nb = 0, own = 0;
       for (let h = 1; h <= 2; h++) { own += this.peak(this.A, h * f); nb += Math.max(this.peak(this.B, h * f * 1.0595), this.peak(this.B, h * f / 1.0595)); }
-      return { leak: 10 * Math.log10((nb + 1e-20) / (own + 1e-20)), odd: 10 * Math.log10((a1 + 1e-20) / (b1 + 1e-20)), up: 10 * Math.log10((a + 1e-20) / (b + 1e-20)), rel: 10 * Math.log10(Math.max(a - b, 1e-20) / (this.maxA + 1e-20)) };
+      // üst harmonikler çabuk söner: yeniden basılınca belirgin yükselirler
+      let hi = 0, hn = 0;
+      for (let h = 3; h <= 9; h++) { const fh = h * f * Math.sqrt(1 + B * h * h); if (fh > 5500) break; hi += Math.max(-20, Math.min(25, 10 * Math.log10((this.peak(this.A, fh) + 1e-9) / (this.peak(this.B, fh) + 1e-9)))); hn++; }
+      return { high: hn ? hi / hn : 0, leak: 10 * Math.log10((nb + 1e-20) / (own + 1e-20)), odd: 10 * Math.log10((a1 + 1e-20) / (b1 + 1e-20)), up: 10 * Math.log10((a + 1e-20) / (b + 1e-20)), rel: 10 * Math.log10(Math.max(a - b, 1e-20) / (this.maxA + 1e-20)) };
+    }
+
+    /* m notasının ilk 12 harmoniğinde YENİ gelen güç (dB) */
+    harm(m) {
+      this.hc = this.hc || new Map();
+      if (!this.hc.has(m)) {
+        const f = hz(m), I = 0.0001 * Math.pow(2, Math.abs(m - 45) / 14), a = [];
+        for (let h = 1; h <= 12; h++) { const fh = h * f * Math.sqrt(1 + I * h * h); a[h] = fh > 5500 ? -120 : 10 * Math.log10(Math.max(0, this.peak(this.A, fh) - this.peak(this.B, fh)) + 1e-12); }
+        this.hc.set(m, a);
+      }
+      return this.hc.get(m);
+    }
+
+    /* m'nin, öteki notaların hiçbir harmoniğiyle çakışmayan harmonikleri */
+    own(m, others) {
+      const f = hz(m), out = [];
+      for (let h = 1; h <= 8; h++) if (h * f < 5000 && !others.some((u) => { const q = (h * f) / hz(u), k = Math.round(q); return k >= 1 && (k <= 12 || [12, 19, 24, 28, 31, 36].includes(m - u)) && Math.abs(q - k) * hz(u) < Math.max(h * f * 0.02, 1.6 / this.len); })) out.push(h);
+      return out;
     }
 
     /* akorda gevşek kanıt: nota yeni seste var ama tek başına öne çıkmıyor */

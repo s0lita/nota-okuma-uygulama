@@ -23,14 +23,14 @@
     /* cb: onAdvance(grup, nasıl), onHit(midi, grup), onWrong(midi, grup), onDone(sonuç) */
     constructor(o) {
       this.mode = o.mode; this.spb = o.spb || 0.6; this.cb = o.cb || {};
-      this.groups = o.groups; this.idx = 0; this.done = !o.groups.length; this.lag = 0.03; this.errs = [];
+      this.groups = o.groups; this.idx = 0; this.done = !o.groups.length; this.lag = o.lag == null ? 0.03 : o.lag; this.errs = []; this.win = o.win || WINDOW;
     }
 
     get cur() { return this.done ? null : this.groups[this.idx] || null; }
 
     /* tempo: verilen vuruş anına en yakın, tamamlanmamış grup */
     near(beat, midi) {
-      let best = null, bd = WINDOW / this.spb;
+      let best = null, bd = this.win / this.spb;
       for (let i = this.idx; i < this.groups.length; i++) {
         const g = this.groups[i], d = Math.abs(g.start - beat);
         if (g.start - beat > bd) break;
@@ -120,11 +120,11 @@
     /* tempo: zamanı geçen notaları "kaçtı" say. slack: mikrofonun geç haber verme payı (sn) */
     tick(beat, slack) {
       if (this.done || this.mode !== 'tempo') return;
-      const late = (WINDOW + (slack || 0) + Math.max(0, this.lag)) / this.spb;
+      const late = (this.win + (slack || 0) + Math.max(0, this.lag)) / this.spb;
       for (let i = this.idx; i < this.groups.length; i++) {
         const g = this.groups[i];
         if (beat - g.start < late) break;
-        if (!g.state) { g.state = g.ok.size && g.ok.size >= g.midis.length / 2 ? 1 : 2; if (this.cb.onAdvance) this.cb.onAdvance(g, g.state === 1 ? 'ok' : 'skip'); }
+        if (!g.state) { g.state = 2; g.part = g.ok.size > 0; if (this.cb.onAdvance) this.cb.onAdvance(g, 'skip'); } // akorun bir kısmı basıldıysa tam sayılmaz
       }
       this.moveOn();
       if (this.idx >= this.groups.length) { this.done = true; if (this.cb.onDone) this.cb.onDone(this.result()); }
@@ -133,9 +133,10 @@
     result() {
       const n = this.groups.length, hit = this.groups.filter((g) => g.state === 1).length;
       const clean = this.groups.filter((g) => g.state === 1 && !g.bad).length;
-      const acc = n ? (this.mode === 'tempo' ? hit : hit * 0.4 + clean * 0.6) / n : 0;
+      const part = this.groups.filter((g) => g.part).length;
+      const acc = n ? (this.mode === 'tempo' ? hit + part * 0.5 : hit * 0.4 + clean * 0.6) / n : 0;
       const [a, b] = this.mode === 'tempo' ? [0.9, 0.75] : [0.92, 0.78];
-      return { total: n, hit, clean, acc, stars: acc >= a ? 3 : acc >= b ? 2 : acc >= 0.5 ? 1 : 0 };
+      return { total: n, hit, part, clean, acc, stars: acc >= a ? 3 : acc >= b ? 2 : acc >= 0.5 ? 1 : 0 };
     }
   }
 

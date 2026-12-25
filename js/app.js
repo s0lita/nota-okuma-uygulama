@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '25';
+  const VERSION = '26';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -23,8 +23,8 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /* ---------- ayarlar ---------- */
-  const DEF = { names: 'solfege', oct: 'on', fingers: 'on', hint: 'on', strict: 'normal', size: '88', color: 'dark' };
-  const OK = { names: ['solfege', 'letter', 'off'], oct: ['on', 'all', 'off'], fingers: ['on', 'off'], hint: ['on', 'stuck', 'off'], strict: ['easy', 'normal', 'strict'], size: ['88', '76', '61'], color: ['dark', 'warm', 'light'] };
+  const DEF = { names: 'solfege', oct: 'on', fingers: 'on', hint: 'on', strict: 'normal', time: 'easy', size: '88', color: 'dark' };
+  const OK = { names: ['solfege', 'letter', 'off'], oct: ['on', 'all', 'off'], fingers: ['on', 'off'], hint: ['on', 'stuck', 'off'], strict: ['easy', 'normal', 'strict'], time: ['easy', 'strict'], size: ['88', '76', '61'], color: ['dark', 'warm', 'light'] };
   const S = Object.assign({}, DEF, store.get('kn2-set', {}));
   for (const k in DEF) if (!OK[k].includes(S[k])) S[k] = DEF[k];
   const style = () => (S.names === 'letter' ? 'letter' : 'solfege');
@@ -56,7 +56,7 @@
     done(p) {
       $('cSkip').hidden = true; $('cGo').hidden = false; $('cGo').textContent = 'Baştan yap';
       if (p) {
-        store.set('kn2-cal', p); mic.apply(p);
+        store.set('kn2-cal', p); store.set('kn2-lag', null); mic.apply(p); const t = mic.saveProf(); if (t) store.set('kn2-tini', t); // yeni klavye: tınıyı baştan öğren
         cSay('Tamam, klavyeni tanıdım', p.n + '/6 tuşu duydum.' + (p.noisy ? ' Oda biraz gürültülü ya da piyano kısık: sesini aç, tableti piyanoya yaklaştır.' : ' Tableti hep bu yerde tut.'), '');
       } else cSay('Yeterince duyamadım', 'Piyanonun sesini aç, tableti hoparlörüne yaklaştır (30–50 cm) ve bir daha dene. Kulaklık takılıysa çıkar.', '');
       home();
@@ -86,7 +86,7 @@
     onLevel: (r, sec) => listenRelease(r, sec),
     onLost() { mic.stop(); earUI(); if (cur === 'lesson') say('Mikrofon kapandı. Sarı düğmeye dokun.', 'bad'); },
   });
-  mic.setStrict(S.strict); mic.apply(store.get('kn2-cal', null));
+  mic.loadProf(store.get('kn2-tini', null)); mic.setStrict(S.strict); mic.apply(store.get('kn2-cal', null));
 
   let opening = null;
   function openMic() {
@@ -144,7 +144,7 @@
   function show(name, back) {
     if (name === cur) return;
     if (cur === 'lesson') stopRun();
-    hush(); rec.drop();
+    hush(); rec.drop(); keepTini();
     cur = name;
     for (const p of ['home', 'song', 'lesson']) $(p).hidden = p !== name;
     if (name !== 'lesson') { mic.stop(); awake(false); $('sheet').hidden = true; }
@@ -187,12 +187,12 @@
     $('cH').textContent = ''; $('cSkip').hidden = true; $('cGo').hidden = false; $('cGo').textContent = 'Başla';
   }
   function closeCal() {
-    calib.stop(); $('calib').hidden = true; cur = calFrom; mic.apply(store.get('kn2-cal', null)); connUI();
+    calib.stop(); $('calib').hidden = true; cur = calFrom; mic.loadProf(store.get('kn2-tini', null)); mic.apply(store.get('kn2-cal', null)); connUI();
     if (cur !== 'lesson') mic.stop(); else resume();
   }
   $('cGo').onclick = async () => {
     if (!(await openMic()) || cur !== 'calib') return;
-    mic.apply({ minPiano: 1, minLevel: 0, tune: 1 }); mic.fol.strict = 'normal';
+    mic.loadProf(null); mic.apply({ minPiano: 1, minLevel: 0, tune: 1 }); mic.fol.strict = 'normal';
     calib.tune = () => mic.fol.ear.tune;
     $('cGo').hidden = true; $('cH').textContent = ''; calib.start(performance.now()); frame();
   };
@@ -355,7 +355,11 @@
     L.pos = { R: NO.Hands.positionsOf(L.notes, 'R'), L: NO.Hands.positionsOf(L.notes, 'L') };
   }
   function setLevel(lv) {
-    if (base.rhythm) lv = 'original';
+    if (base.rhythm || base.fixed) lv = 'original';
+    if (base.fixed) { // eskiden Kolay/Orta'da kazanılan yıldızlar kaybolmasın
+      const p = prog(), a = p[songKey];
+      if (a && (a.easy || a.medium)) { a.original = a.original || {}; for (const k of ['easy', 'medium']) { for (const s in a[k] || {}) a.original[s] = Math.max(a.original[s] || 0, a[k][s]); delete a[k]; } store.set('kn2-prog', p); }
+    }
     level = lv; prepare(lv);
     info = NO.analyze(base, L.notes, 'solfege');
     plan = base.rhythm ? rhythmPlan() : NO.buildSteps(base, L.notes);
@@ -394,8 +398,8 @@
   function songUI() {
     $('sTitle').textContent = base.title;
     [...$('segLevel').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === level));
-    $('segLevel').hidden = !!base.rhythm;
-    $('sInfo').textContent = base.rhythm ? 'Tek tuş: Orta Do. Bütün iş zamanında basmak ve yeterince tutmak.' : NO.LEVELS[level].desc + ' ' + base.measures.length + ' ölçü.';
+    $('segLevel').hidden = !!(base.rhythm || base.fixed);
+    $('sInfo').textContent = base.rhythm ? 'Tek tuş: Orta Do. Bütün iş zamanında basmak ve yeterince tutmak.' : base.fixed ? 'Alıştırma: her notayı yazan parmakla çal.' : NO.LEVELS[level].desc + ' ' + base.measures.length + ' ölçü.';
     const done = starsOf(songKey, level), nx = nextStep(), all = plan.steps.every((s) => done[s.id]);
     $('btnGo').textContent = all ? 'Hepsi bitti! Baştan sona tekrar çal' : (Object.keys(done).length ? 'Devam et: ' : 'Başla: ') + stepName(nx);
     $('btnGo').onclick = () => openStep(nx);
@@ -430,15 +434,16 @@
   function showKeys() { keys.show(inStep().map((n) => n.midi)); keys.mark(new Map()); L.markKey = ''; }
 
   /* ders öncesi: el nereye konur */
+  const FNAME = ['', 'başparmak', 'işaret', 'orta', 'yüzük', 'serçe'];
   function intro() {
     const st = L.step, hs = st.hand === 'both' ? ['L', 'R'] : [st.hand];
     const kb = hs.map((h) => {
       const f = inStep().find((n) => n.hand === h); if (!f) return '';
       const p = L.pos[h].find((x) => x.notes.includes(f)); if (!p) return '';
       const mk = new Map(); NO.Hands.fillHand(p.map, h).forEach((v, fg) => mk.set(v.midi, { hand: h, finger: fg, plays: v.midi === f.midi }));
-      return `<div><h3>${HAND[h]}: ${f.finger}. parmak ${f.midi === 60 ? 'Orta Do' : nm(f.midi)} tuşunda. <span class="mut">${esc(f.midi === 60 ? '' : cap(NO.Hands.whereFromMiddleC(f.midi, style())))}</span></h3>${NO.Hands.miniKeyboard(mk, { nameStyle: style() })}</div>`;
+      return `<div><h3>${HAND[h]}: ${f.finger}. parmak (${FNAME[f.finger]}) ${f.midi === 60 ? 'Orta Do' : nm(f.midi)} tuşunda. <span class="mut">${esc(f.midi === 60 ? '' : cap(NO.Hands.whereFromMiddleC(f.midi, style())))}</span></h3>${NO.Hands.miniKeyboard(mk, { nameStyle: style() })}</div>`;
     }).join('');
-    sheet(`<h2>${esc(stepName(st))}</h2><p>${st.mode === 'tempo' ? 'Önce bir ölçü sayacağım, sonra nota akacak. Çizgiye gelen notayı çal.' : 'Sen doğru tuşa basana kadar beklerim.'} ${st.rhythm ? 'Notanın altındaki sayı, basacağın vuruş. “2-3” yazıyorsa 2’de bas, 3 bitene kadar tut. “ve”, iki vuruşun tam ortası. Sesli sayarak çal.' : 'Parmaklar: başparmak 1, serçe 5.'}</p><div class="hands">${kb}</div><div class="row end"><button class="btn line" data-a="demo">Önce dinle</button><button class="btn" data-a="go">Elim hazır, başla</button></div>`, (a) => begin(a === 'demo' ? 'demo' : st.mode));
+    sheet(`<h2>${esc(stepName(st))}</h2><p>${st.mode === 'tempo' ? 'Önce bir ölçü sayacağım, sonra nota akacak. Çizgiye gelen notayı çal.' : 'Sen doğru tuşa basana kadar beklerim.'} ${st.rhythm ? 'Notanın altındaki sayı, basacağın vuruş. “2-3” yazıyorsa 2’de bas, 3 bitene kadar tut. “ve”, iki vuruşun tam ortası. Sesli sayarak çal.' : 'Parmaklar: başparmak 1, serçe 5.' + (hs.includes('L') ? ' <b>Sol elde sıra tersinedir:</b> serçe (5) en solda, başparmak (1) en sağda durur.' : '')}</p><div class="hands">${kb}</div><div class="row end"><button class="btn line" data-a="demo">Önce dinle</button><button class="btn" data-a="go">Elim hazır, başla</button></div>`, (a) => begin(a === 'demo' ? 'demo' : st.mode));
   }
   function sheet(html, act) {
     $('sheetIn').innerHTML = html; $('sheet').hidden = false;
@@ -468,7 +473,7 @@
       L.lesson = null; L.beat = st.from;
       player.play({ events: inStep().map((n) => ({ midi: n.midi, start: n.start, dur: n.dur, vel: n.hand === 'L' && st.hand === 'both' ? 0.7 : 1 })), ticks: [], from: st.from, end: st.to, spb, onEnd: () => { if (cur === 'lesson' && L.mode === 'demo') { toast('Şimdi sıra sende'); begin(st.mode); } } });
     } else {
-      L.lesson = new NO.Lesson({ mode, spb, groups: NO.makeGroups(L.notes, st.hand, st.from, st.to), cb: { onHit, onWrong, onAdvance, onDone } });
+      L.lesson = new NO.Lesson({ mode, spb, lag: midiN || !mic.on ? 0.03 : store.get('kn2-lag', null) ?? 0.1, win: S.time === 'easy' ? Math.max(0.35, Math.min(0.5, spb * 0.45)) : 0.3, groups: NO.makeGroups(L.notes, st.hand, st.from, st.to), cb: { onHit, onWrong, onAdvance, onDone } });
       if (mode === 'tempo') {
         const m = ms[NO.measureIndexAt(base, st.from)], full = Math.max(...ms.slice(0, 3).map((x) => x.length)), u = 4 / m.beatType >= 1 ? 4 / m.beatType : full >= 1.5 && m.beats % 3 === 0 ? 1.5 : 0.5;
         const n = Math.max(2, Math.round(full / u)), from = st.from - n * u - (m.length < full ? m.length % u : 0), ticks = [];
@@ -550,7 +555,7 @@
       const ns = g.notes.filter((n) => n.hand === h); if (!ns.length) continue;
       const f = ns.map((n) => n.finger).filter(Boolean), one = ns.length === 1 ? ns[0] : null;
       const tip = one && one.cross === 'under' ? 'Başparmağını alttan geçir' : one && one.cross === 'over' ? one.finger + '. parmağını başparmağın üstünden geçir' : (ns.some((n) => n.shift) && l.idx > 0 ? 'Elini kaydır: ' : '') + NO.Hands.whereShort(ns[0].midi, style());
-      parts.push(`<div><em class="${h}">${HAND[h]}: ${ns.map((n) => esc(NO.noteName(n, style()) + (S.oct !== 'off' && n.midi % 12 === 0 ? ' ' + n.octave : ''))).join(' + ')}</em> <small>${f.length ? (f.length > 1 ? 'parmaklar ' + f.join('-') : f[0] + '. parmak') + ' · ' : ''}${esc(tip)}</small></div>`);
+      parts.push(`<div><em class="${h}">${HAND[h]}: ${ns.map((n) => esc(NO.noteName(n, style()) + (S.oct !== 'off' && n.midi % 12 === 0 ? ' ' + n.octave : ''))).join(' + ')}</em> <small>${f.length ? (f.length > 1 ? 'parmaklar ' + f.join('-') : f[0] + '. parmak (' + FNAME[f[0]] + ')') + ' · ' : ''}${esc(tip)}</small></div>`);
     }
     hint.innerHTML = parts.join('');
   }
@@ -569,12 +574,21 @@
     L.src = 'key'; rec.key(m); if (L.step.rhythm) m = 60; // ritimde hangi tuşa basıldığı önemli değil
     L.lesson.press(m, L.mode === 'tempo' ? beatNow() : undefined);
   }
+  function keepTini() { const t = mic.saveProf(); if (t) store.set('kn2-tini', t); }
+  /* ne kadar kayma "zamanında" sayılır (sn) */
+  const tol = () => (S.time === 'easy' ? Math.max(0.16, Math.min(0.22, L.lesson.spb * 0.2)) : 0.12);
+  /* akorun bir kısmı duyuldu, gerisi gelmedi: hangi tuşun eksik olduğunu söyle */
+  function waitRest(g) {
+    if (L.mode !== 'wait' || g.midis.length < 2 || g.midis.every((m) => g.ok.has(m))) return;
+    const l = L.lesson, n = g.ok.size;
+    setTimeout(() => { if (L.lesson === l && l.cur === g && g.ok.size === n && cur === 'lesson') say('Eksik: ' + g.midis.filter((m) => !g.ok.has(m)).map((m) => nm(m, true)).join(' ve ') + '. Birlikte bas', ''); }, 900);
+  }
   function onHit(m, g) {
     keys.flash(m, 'good'); g.notes.forEach((n) => { if (n.midi === m) L.marks.set(n.id, 'ok'); });
     if (L.step.rhythm) holdFrom(m, g);
     let t = '✓ ' + (L.step.rhythm ? NO.countLabel(base, g.notes[0]) : nm(m));
-    if (L.mode === 'tempo' && g.err != null) { const e = g.err - (L.src === 'mic' ? L.lesson.lag : 0); t += e < -0.12 ? ' · biraz erken' : e > 0.12 ? ' · biraz geç' : ' · tam zamanında'; g.off = e; }
-    say(t, 'ok'); L.last = performance.now(); L.help = false; L.dirty = true;
+    if (L.mode === 'tempo' && g.err != null) { const e = g.err - (L.src === 'mic' ? L.lesson.lag : 0); t += e < -tol() ? ' · biraz erken' : e > tol() ? ' · biraz geç' : ' · tam zamanında'; g.off = e; g.mic = L.src === 'mic'; }
+    say(t, 'ok'); waitRest(g); L.last = performance.now(); L.help = false; L.dirty = true;
   }
   function onWrong(m, g) {
     const now = performance.now(); if (L.src === 'mic' && now - (L.lastWrong || 0) < 500) return;
@@ -607,15 +621,26 @@
     $('lProg').style.width = '100%';
     const t = r.stars === 3 ? 'Harika çaldın!' : r.stars === 2 ? 'Güzel oldu' : r.stars === 1 ? 'Bitirdin' : 'Bir daha deneyelim';
     const more = [];
-    if (L.mode === 'tempo') { const o = L.lesson.groups.filter((g) => g.off != null), e = o.filter((g) => g.off < -0.12).length, l = o.filter((g) => g.off > 0.12).length; if (o.length > 2) more.push(e + l === 0 ? 'Zamanlaman çok iyi.' : e > l ? e + ' nota erken: acele etme, sayarak bekle.' : l > e ? l + ' nota geç: elini bir sonraki tuşa önceden hazırla.' : e + ' nota erken, ' + l + ' nota geç.'); }
+    if (L.mode === 'tempo') { const o = L.lesson.groups.filter((g) => g.off != null); o.forEach((g) => { if (g.mic) g.off = g.err - L.lesson.lag; }); if (o.some((g) => g.mic) && o.length >= 6) store.set('kn2-lag', +L.lesson.lag.toFixed(3)); const e = o.filter((g) => g.off < -tol()).length, l = o.filter((g) => g.off > tol()).length; if (r.part) more.push(r.part + ' yerde birlikte basılacak tuşlardan biri eksik kaldı.'); if (o.length > 2) more.push(e + l === 0 ? 'Zamanlaman çok iyi.' : e > l ? e + ' nota erken: acele etme, sayarak bekle.' : l > e ? l + ' nota geç: elini bir sonraki tuşa önceden hazırla.' : e + ' nota erken, ' + l + ' nota geç.'); }
     if (st.rhythm) { const u = 4 / base.measures[0].beatType, lg = L.lesson.groups.filter((g) => g.state === 1 && g.notes[0].dur >= 2 * u - 0.01), s = lg.filter((g) => g.short).length; if (lg.length) more.push(s ? lg.length + ' uzun notadan ' + s + ' tanesini erken bıraktın.' : 'Uzun notaları tam tuttun.'); }
     if (st.quiz && weakest().length) more.push('Karıştırdıkların: ' + weakest().map((m) => nm(m, true)).join(', ') + '. Bir dahaki sefere daha sık soracağım.');
     if (dayDone) more.push('Bugünün planı bitti, eline sağlık!');
+    const pct = +$('speed').value, slow = L.mode === 'tempo' && r.stars < 2 && pct > 40 && !st.rhythm ? pct - 20 : 0; // zor geldiyse yavaşlat
+    if (slow) more.push('Bu hız şimdilik zor geldi. Önce %' + slow + ' hızda rahatça çal, sonra hızlanırsın.');
     const line = L.mode === 'tempo' ? `${r.total} notadan ${r.hit} tanesi zamanında.` : `${r.total} notadan ${r.clean} tanesi ilk seferde doğru.`;
+    keepTini();
+    const strip = timeStrip();
     setTimeout(() => {
       if (cur !== 'lesson' || L.step !== st || !L.halt) return;
-      sheet(`<p class="big3">${starTxt(r.stars)}</p><h2 style="text-align:center">${t}</h2><p style="text-align:center">${line}${more.length ? '<br>' + more.map(esc).join('<br>') : ''}</p>${st.quiz ? '' : `<div class="row mid wrap">${tapeOk ? '<button class="btn line" type="button" data-p="me" data-t="▶ Çaldığını dinle"' + (rec.mr ? ' disabled' : '') + '>▶ Çaldığını dinle</button>' : ''}<button class="btn line" type="button" data-p="orig" data-t="▶ Aslını dinle">▶ Aslını dinle</button></div>`}<div class="row end"><button class="btn line" data-a="list">${st.quiz ? 'Ana sayfa' : 'Bölümler'}</button>${spot ? '<button class="btn line" data-a="spot">Zorlandığın yeri çalış</button>' : ''}${st.back ? '<button class="btn line" data-a="again">Tekrar çal</button><button class="btn" data-a="ret">Bölüme dön</button>' : r.stars && nx ? `<button class="btn line" data-a="again">Tekrar çal</button><button class="btn" data-a="next">Sıradaki: ${esc(stepName(nx))}</button>` : '<button class="btn" data-a="again">Tekrar çal</button>'}</div>`, (a) => { if (a === 'next') openStep(nx); else if (a === 'again') { if (st.quiz) startQuiz(st.quiz); else begin(L.mode); } else if (a === 'spot') openStep(spot); else if (a === 'ret') openStep(st.back); else back(); });
+      sheet(`<p class="big3">${starTxt(r.stars)}</p><h2 style="text-align:center">${t}</h2><p style="text-align:center">${line}${more.length ? '<br>' + more.map(esc).join('<br>') : ''}</p>${strip}${st.quiz ? '' : `<div class="row mid wrap">${tapeOk ? '<button class="btn line" type="button" data-p="me" data-t="▶ Çaldığını dinle"' + (rec.mr ? ' disabled' : '') + '>▶ Çaldığını dinle</button>' : ''}<button class="btn line" type="button" data-p="orig" data-t="▶ Aslını dinle">▶ Aslını dinle</button></div>`}<div class="row end"><button class="btn line" data-a="list">${st.quiz ? 'Ana sayfa' : 'Bölümler'}</button>${spot ? '<button class="btn line" data-a="spot">Zorlandığın yeri çalış</button>' : ''}${st.back ? '<button class="btn line" data-a="again">Tekrar çal</button><button class="btn" data-a="ret">Bölüme dön</button>' : slow ? `<button class="btn line" data-a="again">Tekrar çal</button><button class="btn" data-a="slow">%${slow} hızda çal</button>` : r.stars && nx ? `<button class="btn line" data-a="again">Tekrar çal</button><button class="btn" data-a="next">Sıradaki: ${esc(stepName(nx))}</button>` : '<button class="btn" data-a="again">Tekrar çal</button>'}</div>`, (a) => { if (a === 'slow') { $('speed').value = L.pct = String(slow); begin('tempo'); return; } if (a === 'next') openStep(nx); else if (a === 'again') { if (st.quiz) startQuiz(st.quiz); else begin(L.mode); } else if (a === 'spot') openStep(spot); else if (a === 'ret') openStep(st.back); else back(); });
     }, 650);
+  }
+
+  /* zamanlamanın resmi: her nota bir nokta; çizginin üstü geç, altı erken */
+  function timeStrip() {
+    const gs = L.mode === 'tempo' ? L.lesson.groups : []; if (gs.length < 4) return '';
+    const W = 420, x = (i) => 46 + ((W - 56) * i) / Math.max(1, gs.length - 1), y = (o) => 30 - Math.max(-1, Math.min(1, o / 0.4)) * 22, t = tol(), r = gs.length > 60 ? 2.5 : 4;
+    return `<svg class="strip" viewBox="0 0 ${W} 60" role="img" aria-label="Her notanın zamanı"><rect x="40" y="${y(t)}" width="${W - 44}" height="${y(-t) - y(t)}" rx="4"/><text x="0" y="13">geç</text><text x="0" y="55">erken</text>${gs.map((g, i) => (g.off != null && g.state === 1 ? `<circle cx="${x(i).toFixed(1)}" cy="${y(g.off).toFixed(1)}" r="${r}" class="${Math.abs(g.off) <= t ? 'ok' : 'of'}"/>` : `<path d="M${(x(i) - 3).toFixed(1)} 27l6 6m0-6l-6 6"/>`)).join('')}</svg><p class="mut" style="text-align:center;font-size:13px">Yeşil: zamanında · sarı: erken ya da geç · ×: kaçan</p>`;
   }
 
   /* en çok hata yapılan ölçü ve bir sonraki: küçük bir çalışma parçası */

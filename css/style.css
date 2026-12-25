@@ -48,6 +48,7 @@ p{margin:0}
 #songs{display:grid;gap:12px}#songs h3{margin:6px 0 0;font-size:16px;color:var(--mut)}
 .own>.hd,.own>#resume,.own>#needCal{order:-3}.own>#err,.own>#mineH{order:-2}.own>#mine{order:-1}
 .day{display:grid;gap:12px}.day p{color:var(--mut)}.st small{font-weight:500;font-size:13px;color:var(--mut)}
+.strip{width:min(420px,100%);margin:0 auto;display:block}.strip rect{fill:var(--ok);opacity:.14}.strip text{fill:var(--mut);font-size:12px}.strip .ok{fill:var(--ok)}.strip .of{fill:var(--acc,#ffcf4a)}.strip path{stroke:var(--bad);stroke-width:2;fill:none}
 .mid{justify-content:center}.btn:disabled{opacity:.5}
 .foot{color:var(--mut);font-size:14px}
 .seg{display:inline-flex;background:var(--soft);border-radius:14px;padding:4px;gap:2px}

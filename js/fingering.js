@@ -89,6 +89,8 @@
       const fix = new Map(g.notes.filter((n) => n.fix).map((n) => [n.midi, n.fix]));
       if (fix.size) { const ok = g.op.filter((o) => g.ms.every((q, i) => !fix.has(q.m) || fix.get(q.m) === o.f[i])); if (ok.length) g.op = ok; }
     }
+    // Kolay/Orta: tam sürümdeki parmağa yakın dur, seviye atlayınca el yeri değişmesin
+    for (const g of gs) { const pr = new Map(g.notes.filter((n) => n.pref && !n.fix).map((n) => [n.midi, n])); if (pr.size) g.op = g.op.map((o) => { let c = o.c; g.ms.forEach((q, i) => { if (pr.has(q.m) && pr.get(q.m).pref !== o.f[i]) c += pr.get(q.m).prefW; }); return { f: o.f, c, pos: o.pos }; }); }
     // durum = (önceki basışın parmakları, bu basışın parmakları)
     const first = gs[0].op.map((o) => o.c + Math.abs(o.f[0] - 1) * 0.02), F = new Array(gs.length);
     const pick = (i, k) => { const g = gs[i], o = g.op[k]; for (const n of g.notes) { const j = g.ms.findIndex((q) => q.m === n.midi); n.finger = j >= 0 ? o.f[j] : 0; } };

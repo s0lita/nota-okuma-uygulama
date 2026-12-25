@@ -83,7 +83,12 @@
       f.minPiano = q ? q.minPiano : null;
       f.minLevel = q ? q.minLevel : 0;
       if (q && q.tune) f.ear.tune = q.tune;
+      f.prof = this.prof; // klavyenin öğrenilen tınısı mikrofon kapanıp açılınca da kalsın
     }
+
+    /* öğrenilen tını: {nota: [12 harmonik, dB]} */
+    loadProf(o) { this.prof = new Map(); for (const m in o || {}) if (Array.isArray(o[m]) && o[m].length === 12) this.prof.set(+m, { a: [0].concat(o[m]), n: 3 }); if (this.fol) this.fol.prof = this.prof; }
+    saveProf() { if (!this.fol || !this.fol.learned) return null; this.fol.learned = false; const o = {}; for (const [m, p] of this.prof) o[m] = p.a.slice(1).map((x) => Math.round(x * 10) / 10); return o; }
 
     setStrict(s) { this.strict = s; if (this.fol) this.fol.strict = s; }
 

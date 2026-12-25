@@ -166,6 +166,9 @@
     },
   ];
 
+  // ısınmalar sadeleştirilmez: her notası ve parmağı alıştırmanın kendisidir
+  for (const w of NO.WARM) { const f = w.make; w.make = () => Object.assign(f(), { fixed: true }); }
+
   /* Nota bul: rastgele notalar; adları gizlidir, okuyup basman gerekir.
      weight(midi): karıştırılan notalar daha sık sorulsun; extra: aralığın dışındaki zorlanılan notalar */
   const NM = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
