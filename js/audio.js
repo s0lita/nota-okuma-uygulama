@@ -82,7 +82,8 @@
       this.voices.clear();
     }
 
-    note(midi, when, dur, vel, track) {
+    /* sing: kayıt çabuk söndüğü için uzun tutulan nota yavaş yavaş açılır (1 sn'de +9, 2 sn'de +15 dB), arada sessizlik kalmaz */
+    note(midi, when, dur, vel, track, sing) {
       if (!this.ensure()) return;
       const reg = (g, srcs) => {
         if (!track) return;
@@ -103,7 +104,11 @@
         const peak = 0.75 * (vel < 1 ? Math.max(0.15, vel) : 1);
         const end = when + Math.max(0.15, dur);
         g.gain.setValueAtTime(peak, when);
-        g.gain.setValueAtTime(peak, end);
+        if (sing) {
+          const db = (t) => (t < 1 ? 9 * t : Math.min(15, 9 + 6 * (t - 1))), len = end - when;
+          for (const t of [1, 2]) if (t < len) g.gain.exponentialRampToValueAtTime(peak * Math.pow(10, db(t) / 20), when + t);
+          g.gain.exponentialRampToValueAtTime(peak * Math.pow(10, db(len) / 20), end);
+        } else g.gain.setValueAtTime(peak, end);
         g.gain.setTargetAtTime(0, end, 0.1); // tuş bırakılınca ses kesilir (piyanodaki keçe gibi)
         src.connect(g).connect(this.master);
         src.start(when);
@@ -218,7 +223,7 @@
           const e = ev[this.idx++];
           if (e.start < seg.beat - 1e-9) continue;
           const d = Math.min(e.dur, limit - e.start);
-          a.note(e.midi, seg.t + (e.start - seg.beat) * spb, d * spb * 0.97, e.vel, true);
+          a.note(e.midi, seg.t + (e.start - seg.beat) * spb, d * spb * 0.97, e.vel, true, e.sing);
         }
         if (o.metronome) {
           while (this.tickIdx < o.ticks.length && o.ticks[this.tickIdx].beat < target - 1e-9) {

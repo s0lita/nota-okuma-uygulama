@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '28';
+  const VERSION = '29';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -438,7 +438,7 @@
   /* dinletirken: bestede gürlük ve pedal yazılıdır, ötekilerde sol el hafif çalınır */
   function sound(n, both) {
     if (!base.pedal) return { midi: n.midi, start: n.start, dur: n.dur, vel: n.hand === 'L' && both ? 0.7 : 1 };
-    return { midi: n.midi, start: n.start, dur: n.ring || n.dur, vel: n.vel };
+    return { midi: n.midi, start: n.start, dur: n.ring || n.dur, vel: n.vel, sing: true };
   }
   const partOf = (i) => { const p = (base.parts || []).filter((x) => x[0] <= i).pop(); return p ? ' · ' + p[1] : ''; };
   const FNAME = ['', 'başparmak', 'işaret', 'orta', 'yüzük', 'serçe'];
