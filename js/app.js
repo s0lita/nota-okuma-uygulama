@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '26';
+  const VERSION = '27';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -247,9 +247,10 @@
   }
 
   const wrap = (s) => ({ s, key: keyOf(s.make()) });
-  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), starters = warm.concat(rhythm, songs);
+  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), beste = wrap(NO.BESTE), starters = warm.concat(rhythm, songs, [beste]);
   const starter = ({ s, key }, title, desc) => card(title || s.title, desc || s.desc, key, () => openScore(s.make(), { type: 'starter', id: s.id }), null, s.id);
   function home() {
+    $('beste').replaceChildren(starter(beste));
     $('warm').replaceChildren(...warm.map((x) => starter(x)), quizCard());
     $('rhythm').replaceChildren(...rhythm.map((x) => starter(x)));
     $('today').textContent = dayText();
@@ -399,7 +400,7 @@
     $('sTitle').textContent = base.title;
     [...$('segLevel').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === level));
     $('segLevel').hidden = !!(base.rhythm || base.fixed);
-    $('sInfo').textContent = base.rhythm ? 'Tek tuş: Orta Do. Bütün iş zamanında basmak ve yeterince tutmak.' : base.fixed ? 'Alıştırma: her notayı yazan parmakla çal.' : NO.LEVELS[level].desc + ' ' + base.measures.length + ' ölçü.';
+    $('sInfo').textContent = base.rhythm ? 'Tek tuş: Orta Do. Bütün iş zamanında basmak ve yeterince tutmak.' : base.fixed ? 'Alıştırma: her notayı yazan parmakla çal.' : ((base.levelDesc || {})[level] || NO.LEVELS[level].desc) + ' ' + base.measures.length + ' ölçü.';
     const done = starsOf(songKey, level), nx = nextStep(), all = plan.steps.every((s) => done[s.id]);
     $('btnGo').textContent = all ? 'Hepsi bitti! Baştan sona tekrar çal' : (Object.keys(done).length ? 'Devam et: ' : 'Başla: ') + stepName(nx);
     $('btnGo').onclick = () => openStep(nx);
@@ -410,7 +411,7 @@
     if (t) $('plan').innerHTML = `<div><h2>Bugünün planı</h2><p>${t.next ? t.ok.length + '/' + t.steps.length + ' bitti.' : 'Bugünlük bitti, eline sağlık! İstersen devam edebilirsin.'}${left ? ' Her gün bir plan bitirirsen şarkı yaklaşık ' + Math.ceil(left / 3) + ' günde tamam.' : ''}</p></div><div class="sts">${t.steps.map((s) => `<button type="button" class="st${s === t.next ? ' nx' : ''}" data-s="${plan.steps.indexOf(s)}">${esc(stepName(s))}<small>${t.ok.includes(s.id) ? '✓ bitti' : done[s.id] ? 'tekrar' : 'yeni'}</small></button>`).join('')}</div>`;
     $('steps').innerHTML = plan.sections.map((c) => {
       let hard = null; for (let i = c.a; i <= c.b; i++) { const e = info.perMeasure[i]; if (e && e.level.both === 2 && e.tips.length && (!hard || e.score.both > hard.score.both)) hard = e; }
-      return `<section class="sec"><div><h3>Bölüm ${c.k + 1}</h3><p>Ölçü ${num(c.a)}–${num(c.b)}</p></div><div class="sts">${c.steps.map((s) => btn(s, s.title || HAND[s.hand])).join('')}</div>${hard && !base.rhythm ? `<p class="tip">Zor yer (ölçü ${hard.m.number}): ${esc(hard.tips[0].text)}</p>` : ''}</section>`;
+      return `<section class="sec"><div><h3>Bölüm ${c.k + 1}</h3><p>Ölçü ${num(c.a)}–${num(c.b)}${partOf(c.a)}</p></div><div class="sts">${c.steps.map((s) => btn(s, s.title || HAND[s.hand])).join('')}</div>${hard && !base.rhythm ? `<p class="tip">Zor yer (ölçü ${hard.m.number}): ${esc(hard.tips[0].text)}</p>` : ''}</section>`;
     }).join('') + (!plan.whole.length ? '' : `<section class="sec"><div><h3>Şarkının tamamı</h3><p>Bölümler bitince</p></div><div class="sts">${plan.whole.map((s) => btn(s, s.mode === 'wait' ? 'Seni beklerim' : 'Tempoda %' + s.pct)).join('')}</div></section>`);
     saveLast();
   }
@@ -434,6 +435,12 @@
   function showKeys() { keys.show(inStep().map((n) => n.midi)); keys.mark(new Map()); L.markKey = ''; }
 
   /* ders öncesi: el nereye konur */
+  /* dinletirken: bestede gürlük ve pedal yazılıdır, ötekilerde sol el hafif çalınır */
+  function sound(n, both) {
+    if (!base.pedal) return { midi: n.midi, start: n.start, dur: n.dur, vel: n.hand === 'L' && both ? 0.7 : 1 };
+    return { midi: n.midi, start: n.start, dur: n.ring || n.dur, vel: n.vel };
+  }
+  const partOf = (i) => { const p = (base.parts || []).filter((x) => x[0] <= i).pop(); return p ? ' · ' + p[1] : ''; };
   const FNAME = ['', 'başparmak', 'işaret', 'orta', 'yüzük', 'serçe'];
   function intro() {
     const st = L.step, hs = st.hand === 'both' ? ['L', 'R'] : [st.hand];
@@ -471,7 +478,7 @@
     say('');
     if (mode === 'demo') {
       L.lesson = null; L.beat = st.from;
-      player.play({ events: inStep().map((n) => ({ midi: n.midi, start: n.start, dur: n.dur, vel: n.hand === 'L' && st.hand === 'both' ? 0.7 : 1 })), ticks: [], from: st.from, end: st.to, spb, onEnd: () => { if (cur === 'lesson' && L.mode === 'demo') { toast('Şimdi sıra sende'); begin(st.mode); } } });
+      player.play({ events: inStep().map((n) => sound(n, st.hand === 'both')), ticks: [], from: st.from, end: st.to, spb, onEnd: () => { if (cur === 'lesson' && L.mode === 'demo') { toast('Şimdi sıra sende'); begin(st.mode); } } });
     } else {
       L.lesson = new NO.Lesson({ mode, spb, lag: midiN || !mic.on ? 0.03 : store.get('kn2-lag', null) ?? 0.1, win: S.time === 'easy' ? Math.max(0.35, Math.min(0.5, spb * 0.45)) : 0.3, groups: NO.makeGroups(L.notes, st.hand, st.from, st.to), cb: { onHit, onWrong, onAdvance, onDone } });
       if (mode === 'tempo') {
@@ -516,7 +523,7 @@
     b.textContent = '■ Durdur';
     if (b.dataset.p === 'me' && rec.url) { const a = tape = new window.Audio(rec.url); a.onended = () => { if (tape === a) hush(); }; a.play().catch(() => { hush(); toast('Kayıt açılamadı.'); }); return; }
     const st = L.step, own = b.dataset.p === 'me', spb = own ? 1 : 60 / (base.tempo * +$('speed').value / 100), t0 = own ? rec.ev[0].start : st.from;
-    const events = own ? rec.ev.slice() : inStep().map((n) => ({ midi: n.midi, start: n.start, dur: n.dur, vel: 1 }));
+    const events = own ? rec.ev.slice() : inStep().map((n) => sound(n, st.hand === 'both'));
     L.play = true; player.play({ events, ticks: [], from: t0, end: own ? Math.max(...events.map((e) => e.start + e.dur)) : st.to, spb, onEnd: end });
   }
 

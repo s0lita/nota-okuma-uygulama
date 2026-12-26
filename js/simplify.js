@@ -68,6 +68,8 @@
     let out;
     if (level === 'original') {
       out = score.notes.map(clone);
+    } else if (score.arr && score.arr[level]) { // bestecinin kendi düzenlemesi: parmaklarıyla birlikte
+      out = score.arr[level]().map(clone);
     } else {
       const R = score.notes.filter((n) => n.hand === 'R');
       const L = score.notes.filter((n) => n.hand === 'L');
@@ -75,8 +77,8 @@
       else out = lineReduce(R, 'R', 1, score).concat(bassReduce(L, score));
     }
     // Azaltılan nota dizisinde parmaklar yeniden hesaplanır ama şarkıda öğretilen el yeri korunmaya çalışılır (pref)
-    if (level !== 'original') { const full = score.notes.map(clone); NO.assignFingers(full); const f = new Map(full.map((n) => [n.origId, n.finger])); out.forEach((n) => { n.pref = n.fix || f.get(n.origId) || 0; n.prefW = n.fix ? 0.9 : 0.3; }); }
-    for (const h of ['R', 'L']) if (out.filter((n) => n.hand === h).length !== score.notes.filter((n) => n.hand === h).length) out.forEach((n) => { if (n.hand === h) n.fix = 0; });
+    if (level !== 'original' && !score.arr) { const full = score.notes.map(clone); NO.assignFingers(full); const f = new Map(full.map((n) => [n.origId, n.finger])); out.forEach((n) => { n.pref = n.fix || f.get(n.origId) || 0; n.prefW = n.fix ? 0.9 : 0.3; }); }
+    if (!score.arr) for (const h of ['R', 'L']) if (out.filter((n) => n.hand === h).length !== score.notes.filter((n) => n.hand === h).length) out.forEach((n) => { if (n.hand === h) n.fix = 0; });
     out.sort((a, b) => a.start - b.start || a.midi - b.midi);
     out.forEach((n, i) => (n.id = i));
     return out;
