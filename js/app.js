@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '27';
+  const VERSION = '28';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
