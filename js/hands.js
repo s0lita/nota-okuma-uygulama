@@ -100,16 +100,49 @@
   const doNo = (m) => Math.floor(m / 12) - 1;
   function doName(m, style) { return (style === 'letter' ? 'C' : 'Do') + ' ' + doNo(m) + (m === MID_C ? ' (Orta Do)' : ''); }
 
+  /* Do'nun yeri hep Orta Do'ya göre anlatılır: piyanonun üstünde numara yazmaz */
+  function doPlace(m, D) {
+    const k = doNo(m) - 4;
+    return k ? 'Orta ' + D + '’nun ' + (k > 0 ? 'sağındaki ' : 'solundaki ') + (Math.abs(k) === 1 ? 'ilk ' : Math.abs(k) + '. ') + D : 'Orta ' + D;
+  }
+  const cName = (n, D) => (n === 4 ? 'Orta ' + D : D + ' ' + n);
   /* Kısa yer tarifi: tuş hangi Do'ların arasında */
   function whereShort(m, style) {
-    const D = style === 'letter' ? 'C ' : 'Do ';
-    if (m % 12 === 0) return m === MID_C ? 'Orta Do' : 'soldan ' + (doNo(m) - (NO.Hands.firstDo || 1) + 1) + '. Do';
-    if (doNo(m) < 1) return D + '1’in solunda';
-    return D + doNo(m) + ' ile ' + D + (doNo(m) + 1) + ' arasında';
+    const D = style === 'letter' ? 'C' : 'Do', n = doNo(m);
+    if (m % 12 === 0) return doPlace(m, D);
+    if (n < 1) return D + ' 1’in solunda';
+    return cName(n, D) + ' ile ' + cName(n + 1, D) + ' arasında';
   }
   function whereFromMiddleC(m, style) {
-    const t = whereShort(m, style), side = m === MID_C ? '' : m > MID_C ? 'Orta Do’nun sağında' : 'Orta Do’nun solunda';
-    return t + (side ? ', ' + side : '');
+    const n = doNo(m), t = whereShort(m, style);
+    return t + (m % 12 === 0 || n === 3 || n === 4 ? '' : ', Orta Do’nun ' + (n > 4 ? 'sağında' : 'solunda'));
+  }
+  /* Uzun tarif: en yakın Do'yu bul, oradan beyaz tuş say */
+  function whereLong(m, style) {
+    const D = style === 'letter' ? 'C' : 'Do', SUF = { 1: 'den', 2: 'den', 3: 'ten', 4: 'ten', 5: 'ten', 6: 'dan', 7: 'den', 8: 'den' };
+    if (m % 12 === 0) return doPlace(m, D) + '.';
+    const w = NO.isBlack(m) ? m - 1 : m; // siyah tuş: solundaki beyazdan tarif edilir
+    let lo = w - (w % 12), n = 0; for (let x = lo; x < w; x++) if (!NO.isBlack(x)) n++;
+    let side = 'sağa', c = doNo(lo);
+    if (n > 4 || c < 1) { n = 7 - n; side = 'sola'; c++; }
+    const from = c === 4 ? 'Orta ' + D + '’dan ' : D + ' ' + c + '’' + SUF[c] + ' (' + doPlace((c + 1) * 12, D) + ') ';
+    if (w !== m && !n) return (c === 4 ? 'Orta ' + D : D + ' ' + c + ' (' + doPlace((c + 1) * 12, D) + ')') + ' tuşunun hemen sağındaki siyah tuş.';
+    return from + n + ' beyaz tuş ' + side + ' say' + (w !== m ? ', hemen sağındaki siyah tuş.' : '.');
+  }
+
+  /* Klavyenin tamamı, bütün Do'lar numaralı. marks: midi -> {hand, name} */
+  function doMap(marks, o) {
+    const lo = o.lo, hi = o.hi, W = 20, top = 34, H = 84, D = o.style === 'letter' ? 'C' : 'Do', x = new Map(); let n = 0, s = '', b = '';
+    for (let m = lo; m <= hi; m++) if (!NO.isBlack(m)) x.set(m, n++ * W);
+    const tag = (m, cx) => { const k = marks.get(m); return k ? '<path d="M' + (cx - 8) + ' ' + (top - 13) + 'h16l-8 11z" class="dm-a ' + k.hand + '"/><text x="' + cx + '" y="' + (top - 17) + '" class="dm-n ' + k.hand + '">' + k.name + '</text>' : ''; };
+    for (let m = lo; m <= hi; m++) {
+      const k = marks.get(m), c = k ? ' ' + k.hand + ' plays' : '';
+      if (NO.isBlack(m)) { if (!x.has(m - 1)) continue; const q = x.get(m - 1) + W - 6; b += '<rect x="' + q + '" y="' + top + '" width="12" height="50" rx="2" class="mk-b' + (k ? ' ' + k.hand : '') + '"/>' + tag(m, q + 6); continue; }
+      const q = x.get(m), C = m % 12 === 0;
+      s += '<rect x="' + (q + 0.5) + '" y="' + top + '" width="' + (W - 1) + '" height="' + H + '" rx="2" class="mk-w' + (C ? ' dm-c' : '') + (m === MID_C ? ' midc' : '') + c + '"/>' + tag(m, q + W / 2);
+      if (C) s += '<text x="' + (q + W / 2) + '" y="' + (top + H + 24) + '" class="dm-t' + (m === MID_C ? ' midc' : '') + '">' + cName(doNo(m), D) + (m === MID_C ? ' (4)' : '') + '</text>';
+    }
+    return '<svg class="domap" viewBox="-22 0 ' + (n * W + 44) + ' ' + (top + H + 32) + '" role="img" aria-label="Klavyenin tamamı, Do’lar numaralı">' + s + b + '</svg>';
   }
 
   /* Gerçek klavyede Orta Do'yu bulma tarifi */
@@ -157,5 +190,5 @@
     return '<svg class="minikb" viewBox="0 0 ' + width + ' ' + (Hh + 34) + '" style="width:100%;height:auto;max-width:' + width + 'px;min-width:' + whites.length * 13 + 'px" role="img" aria-label="' + (opts.label || 'El pozisyonu') + '">' + s + '</svg>';
   }
 
-  NO.Hands = { doNo, doName, whereShort, positionsOf, fillHand, whereFromMiddleC, middleCHelp, miniKeyboard, MID_C };
+  NO.Hands = { doNo, doName, whereShort, whereLong, doMap, positionsOf, fillHand, whereFromMiddleC, middleCHelp, miniKeyboard, MID_C };
 })(window.NO = window.NO || {});

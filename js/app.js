@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '33';
+  const VERSION = '34';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -210,7 +210,6 @@
   function applyLook() {
     document.documentElement.dataset.theme = S.color; NO.stageTheme(S.color);
     const q = !!(L.step && (L.step.quiz || L.step.sight != null));
-    NO.Hands.firstDo = S.size === '88' ? 1 : 2;
     stage.opts = { names: S.names !== 'off' && !q, fingers: S.fingers === 'on' && !q, style: style(), oct: S.oct };
     if (L.step && L.step.rhythm) Object.assign(stage.opts, { count: true, names: true, fingers: false });
     keys.oct = S.oct !== 'off';
@@ -716,7 +715,7 @@
     const st = L.step, ms = base.measures; if (!st) return;
     L.mode = L.want = mode; L.halt = false; L.aim = null; L.fin = null; L.fs = ''; L.at = -1e9; L.marks = new Map(); L.last = performance.now(); L.dirty = true; L.help = false; L.src = '';
     [...$('segMode').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === mode));
-    $('btnPass').hidden = mode !== 'wait';
+    $('btnPass').hidden = mode !== 'wait'; $('btnYer').hidden = mode !== 'wait' || !!(st.quiz || st.echo || st.rhythm || st.sight != null);
     const pct = +$('speed').value, spb = 60 / (base.tempo * pct / 100);
     say('');
     if (mode === 'demo') {
@@ -926,6 +925,14 @@
   $('segMode').onclick = (e) => { const b = e.target.closest('button'); if (b) begin(b.dataset.v); };
   $('speed').onchange = () => { L.pct = $('speed').value; if ($('sheet').hidden && L.mode !== 'wait') run(L.mode); };
   $('btnRe').onclick = () => { if (L.step && L.step.echo && L.lesson && !L.lesson.done && L.ph >= 0) { audio.ensure(); return echoPlay(L.ph); } if (L.look) return lookEnd(); begin(L.mode); };
+  /* "Hangi tuş?": sıradaki notanın gerçek piyanodaki yeri */
+  $('btnYer').onclick = () => {
+    const l = L.lesson, g = l && target(l); if (!g || L.halt || !$('sheet').hidden) return;
+    const mk = new Map(), full = (n) => NO.noteName(n, style()) + ' ' + n.octave; g.notes.forEach((n) => mk.set(n.midi, { hand: n.hand, name: esc(NO.noteName(n, style())) }));
+    let [lo, hi] = keys.size; if (window.innerWidth < 700) { lo = Math.max(lo, Math.min(36, Math.floor(Math.min(...g.midis) / 12) * 12)); hi = Math.min(hi, Math.max(84, Math.ceil(Math.max(...g.midis) / 12) * 12)); } // telefonda uçları kes, yazı okunsun
+    const D = S.names === 'letter' ? 'C' : 'Do';
+    sheet(`<h2>Hangi tuş?</h2>${NO.Hands.doMap(mk, { lo, hi, style: style() })}<div class="yer">${g.notes.map((n) => `<p><em class="${n.hand}">${HAND[n.hand]}: ${esc(full(n))}</em> ${esc(NO.Hands.whereLong(n.midi, style()))}${n.finger ? ' ' + n.finger + '. parmak.' : ''}</p>`).join('')}</div><p class="tipbox"><b>Orta ${D} nerede?</b> Piyanonun ortasında, marka yazısının altında. İkili siyah tuşların hemen solundaki beyaz tuş hep ${D}’dur. Piyanoda numara yazmaz: 4 = Orta ${D}, sayı büyürse sağa, küçülürse sola git.</p><div class="row end"><button class="btn" data-a="ok">Buldum</button></div>`, () => { L.last = performance.now(); L.dirty = true; });
+  };
   $('btnPass').onclick = () => { if (L.look) return lookEnd(); if (L.lesson && L.mode === 'wait' && !L.halt) L.lesson.pass(); };
   $('ear').onclick = async () => { if (midiN) return; if (mic.on) { mic.stop(); earUI(); } else if (await openMic()) say('Dinliyorum, çalabilirsin', 'ok'); };
   $('btnKeys').onclick = () => { S.kb = S.kb === 'off' ? 'on' : 'off'; store.set('kn2-set', S); setUI(); applyLook(); };

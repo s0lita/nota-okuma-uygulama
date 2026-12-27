@@ -148,3 +148,7 @@ p{margin:0}
 @media(max-width:1000px){.kbt{width:44px;padding:0;justify-content:center}.kbt span{display:none}}
 @media(max-height:520px){.nokb #strip svg{height:16px}}
 #lesson.nokb:not([hidden])~#toast{bottom:150px}
+.domap{display:block;width:100%;height:auto}.domap .mk-w{stroke:#9fb0b4}.dm-c{fill:#cfe0e4}[data-theme=dark] .dm-c{fill:#8fa5aa}.dm-t{font:700 20px system-ui,sans-serif;text-anchor:middle;fill:currentColor}.dm-t.midc{font-size:22px;fill:#b98600}[data-theme=dark] .dm-t.midc{fill:var(--sun)}
+.dm-n{font:800 18px system-ui,sans-serif;text-anchor:middle}.dm-n.R,.dm-a.R{fill:#1f6fd6}.dm-n.L,.dm-a.L{fill:var(--L)}[data-theme=dark] .dm-n.R,[data-theme=dark] .dm-a.R{fill:#76adff}[data-theme=dark] .dm-n.L,[data-theme=dark] .dm-a.L{fill:#ff9a57}
+.yer{display:grid;gap:8px}.yer p{margin:0;font-size:18px}.yer em{font-style:normal;font-weight:700;color:#fff;padding:1px 8px;border-radius:8px;margin-right:4px;white-space:nowrap}.yer .R{background:var(--R)}.yer .L{background:var(--L)}
+@media(max-width:480px){.say{gap:8px 6px}.say .pill,.say .ear{padding:0 11px;font-size:14px}}
