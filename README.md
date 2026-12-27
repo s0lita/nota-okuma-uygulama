@@ -9,6 +9,7 @@ Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalı
 - **Karıştırılan notalar:** hangi notalarda takıldığını hatırlar, "Nota bul" onları daha sık sorar.
 - **Kendini dinle:** çalışın bellekte kaydedilir, aslıyla karşılaştırılır; tabletten çıkmaz.
 - **Özgün beste:** `js/beste.js` içindeki "Sessiz Fırtına" üç seviyede ayrı ayrı yazılmıştır; dinlerken gürlük ve pedal da çalınır.
+- **Pedal:** sıfırdan pedal dersi, üç alıştırma ve bütün şarkılarda mor pedal çizgisi (bas / yenile / kaldır). Dosyada pedal yazılıysa o kullanılır, yoksa `js/pedal.js` notalara bakıp bulur.
 - **Klavyenin tınısı:** tek nota çalarken her tuşun sesi öğrenilir; oktav gibi iç içe tınlayan notalarda ikinci tuşa gerçekten basılıp basılmadığı böyle anlaşılır.
 - **İnternetsiz:** bir kez açıldıktan sonra internet yokken de çalışır (`sw.js`); yeni sürüm çıkınca kendini yeniler.
 - **Ekran rengi:** koyu (varsayılan), krem ya da beyaz; ayarlardan seçilir.

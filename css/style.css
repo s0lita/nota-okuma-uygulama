@@ -48,6 +48,12 @@ p{margin:0}
 #songs{display:grid;gap:12px}#songs h3{margin:6px 0 0;font-size:16px;color:var(--mut)}
 .own>.hd,.own>#resume,.own>#needCal{order:-3}.own>#err,.own>#mineH{order:-2}.own>#mine{order:-1}
 .day{display:grid;gap:12px}.day p{color:var(--mut)}.st small{font-weight:500;font-size:13px;color:var(--mut)}
+:root{--P:#7a3fb5}:root[data-theme=dark]{--P:#c79bff}
+.tipbox{background:var(--tip);border-radius:10px;padding:8px 12px}.ptx{color:var(--P)}#now .P{background:#7a3fb5}.pl{margin:0;padding-left:22px;display:grid;gap:4px}
+.foot3{width:min(420px,100%);margin:0 auto;display:block}.foot3 text{font-size:12px;font-weight:600;fill:var(--mut)}.foot3 .fl{stroke:var(--mut);stroke-width:3}.foot3 .pd{fill:var(--sun)}.foot3 .bx{fill:var(--soft)}.foot3 .ft path{fill:var(--P)}
+.foot3 .pd.mv{transform-origin:306px 118px;animation:pdl 2.4s infinite ease-in-out}.foot3 .ft.mv{transform-origin:86px 130px;animation:ftl 2.4s infinite ease-in-out}
+@keyframes pdl{0%,30%,100%{transform:rotate(5deg)}50%,80%{transform:rotate(-1deg)}}@keyframes ftl{0%,30%,100%{transform:rotate(-5deg)}50%,80%{transform:rotate(0)}}
+@media(prefers-reduced-motion:reduce){.foot3 .mv{animation:none!important}}
 .strip{width:min(420px,100%);margin:0 auto;display:block}.strip rect{fill:var(--ok);opacity:.14}.strip text{fill:var(--mut);font-size:12px}.strip .ok{fill:var(--ok)}.strip .of{fill:var(--acc,#ffcf4a)}.strip path{stroke:var(--bad);stroke-width:2;fill:none}
 .mid{justify-content:center}.btn:disabled{opacity:.5}
 .foot{color:var(--mut);font-size:14px}

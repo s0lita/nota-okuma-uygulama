@@ -64,7 +64,7 @@
       L: ['G3+B3:2 A3:1', 'B3:3', 'C4:3', 'B3:3', 'A3:3', 'G3:3', 'D4:1 B3:1 G3:1', 'D4:1 D3:0.5 C4:0.5 B3:0.5 A3:0.5', 'B3:2 A3:1', 'G3:1 B3:1 G3:1', 'C4:3', 'B3:1 C4:0.5 B3:0.5 A3:0.5 G3:0.5', 'A3:2 F#3:1', 'G3:2 B3:1', 'C4:1 D4:1 D3:1', 'G3:2 G2:1'],
     }),
     song('gymno', 'Gymnopédie No. 1 (Satie), giriş', 'Orta', 'Çok yavaş ve huzurlu. Sol el bastan akora sıçrar: önce sol eli rahatlat.', {
-      tempo: 66, beats: 3, fifths: 2,
+      tempo: 66, beats: 3, fifths: 2, pedal: 'bar',
       R: ['r:3', 'r:3', 'r:3', 'r:3', 'r:1 F#5:1 A5:1', 'G5:1 F#5:1 C#5:1', 'B4:1 C#5:1 D5:1', 'A4:3', 'F#4:3'],
       L: ['G2:1 B3+D4+F#4:2', 'D2:1 A3+C#4+F#4:2', 'G2:1 B3+D4+F#4:2', 'D2:1 A3+C#4+F#4:2', 'G2:1 B3+D4+F#4:2', 'D2:1 A3+C#4+F#4:2', 'G2:1 B3+D4+F#4:2', 'D2:1 A3+C#4+F#4:2', 'G2:1 B3+D4:2'],
     }),

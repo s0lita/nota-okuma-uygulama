@@ -10,9 +10,9 @@
   const KEYPOS = { R: { s: [38, 35, 39, 36, 33, 37, 34], f: [34, 37, 33, 36, 32, 35, 31] }, L: { s: [24, 21, 25, 22, 19, 23, 20], f: [20, 23, 19, 22, 18, 21, 17] } };
   const SHARPS = [3, 0, 4, 1, 5, 2, 6], FLATS = [6, 2, 5, 1, 4, 0, 3];
   const THEME = {
-    warm: { paper: '#f6f0e1', R: '#1c62be', L: '#c0500c', ink: '#2b2a24', soft: '#8c8572', line: '#b9ae97', ok: '#12814b', bad: '#c93434', now: '#f7bf2e' },
-    dark: { paper: '#131b1e', R: '#74b0ff', L: '#ff9c57', ink: '#e6ebea', soft: '#87989c', line: '#56696f', ok: '#52d495', bad: '#ff8276', now: '#ffcf4a' },
-    light: { paper: '#ffffff', R: '#1f6fd6', L: '#d9661a', ink: '#17262b', soft: '#8b9a9f', line: '#b3bfc2', ok: '#159a5b', bad: '#d43c3c', now: '#ffcf4a' },
+    warm: { paper: '#f6f0e1', R: '#1c62be', L: '#c0500c', ink: '#2b2a24', soft: '#8c8572', line: '#b9ae97', P: '#7a3fb5', ok: '#12814b', bad: '#c93434', now: '#f7bf2e' },
+    dark: { paper: '#131b1e', R: '#74b0ff', L: '#ff9c57', ink: '#e6ebea', soft: '#87989c', line: '#56696f', P: '#c79bff', ok: '#52d495', bad: '#ff8276', now: '#ffcf4a' },
+    light: { paper: '#ffffff', R: '#1f6fd6', L: '#d9661a', ink: '#17262b', soft: '#8b9a9f', line: '#b3bfc2', P: '#7d3fc4', ok: '#159a5b', bad: '#d43c3c', now: '#ffcf4a' },
   };
   const COL = Object.assign({}, THEME.dark);
   NO.stageTheme = (t) => Object.assign(COL, THEME[t]);
@@ -34,8 +34,8 @@
     }
 
     /* score, notes: tüm şarkı; hand: gösterilecek el(ler); from-to: çalışılan bölüm */
-    set(score, notes, hand, from, to) {
-      Object.assign(this, { score, hand, from, to });
+    set(score, notes, hand, from, to, ped) {
+      Object.assign(this, { score, hand, from, to, ped: ped || [] });
       this.staves = hand === 'both' ? ['R', 'L'] : [hand];
       this.notes = notes.filter((n) => this.staves.includes(n.hand));
       this.engrave();
@@ -131,6 +131,8 @@
         y += above; L.top = y; y += 4 + below;
         L.ny = y + 0.9; y += nm + 0.6;
       }
+      this.pedOn = this.ped.some((p) => p.a < this.to - 0.01 && p.b > this.from + 0.01);
+      if (this.pedOn) { lay.P = y + 0.2; y += 2.5; }
       this.g = Math.max(5, Math.min(20, this.h / y, this.w / 42));
       this.off = Math.max(0, (this.h - y * this.g) / 2);
       this.lay = lay;
@@ -192,8 +194,41 @@
         for (const h of this.staves) { const seen = new Set(); for (const q of bar[h]) if (q.beam && !seen.has(q.beam)) { seen.add(q.beam); this.beam(q.beam, cam); } }
         for (const t of bar.tups) { const a = t[0], b = t[t.length - 1], y = a.stemY + (a.up ? -0.6 : 1.3) * g; c.fillStyle = COL.ink; c.textAlign = 'center'; c.font = 'italic 700 ' + g * 1.1 + 'px system-ui, sans-serif'; c.fillText(a.val.tup, (this.x(a.start) + this.x(b.start)) / 2 - cam, y); }
       }
+      if (this.pedOn) this.pedal(cam);
       c.globalAlpha = 1;
       this.head(Y0, Y1);
+      if (this.pedOn) this.foot(v.beat);
+    }
+
+    /* pedal çizgisi: çizgi boyunca ayak basılı, sivri yerde yenilenir, sonunda kalkar */
+    pedal(cam) {
+      const c = this.cx, g = this.g, y = (this.lay.P + 1.7) * g, up = y - 1.1 * g, sp = this.ped, w = Math.max(1.5, g * 0.17);
+      c.font = '700 ' + Math.max(11, g * 1.05) + 'px system-ui, sans-serif'; c.textAlign = 'left';
+      sp.forEach((p, i) => {
+        const xa = this.x(p.a) - cam, xb = this.x(Math.min(p.b, this.score.endBeat)) - cam;
+        if (xb < 0 || xa > this.w + g) return;
+        const out = p.a < this.from - 0.01 || p.a >= this.to - 0.01, was = i > 0 && p.a - sp[i - 1].b < 0.05, next = i + 1 < sp.length && sp[i + 1].a - p.b < 0.05;
+        const s = xa + (was ? 0 : 0.3 * g), e = next ? xb : xb - 0.9 * g;
+        c.globalAlpha = out ? 0.05 : 0.14; c.fillStyle = COL.P; c.fillRect(s, up, Math.max(0, e - s), y - up);
+        c.globalAlpha = out ? 0.28 : 1; c.strokeStyle = COL.P; c.lineWidth = w; c.lineJoin = 'round';
+        c.beginPath(); c.moveTo(s, up);
+        if (was) c.lineTo(s + 0.5 * g, y); else c.lineTo(s, y);
+        c.lineTo(next ? e - 0.5 * g : e, y); c.lineTo(e, up); c.stroke();
+        c.fillStyle = COL.P; const t = was ? 'yenile' : 'bas', tw = c.measureText(t).width, free = (l, r) => r < this.play - 3.2 * g || l > this.play + 3.2 * g; // okuma çizgisindeki yazıyla üst üste binmesin
+        if (e - s > tw + 1.6 * g && free(s + 0.8 * g, s + 0.8 * g + tw)) c.fillText(t, s + 0.8 * g, y - 0.28 * g);
+        if (!next && e - s > tw + c.measureText('kaldır').width + 3 * g && free(e - 0.5 * g - c.measureText('kaldır').width, e)) { c.textAlign = 'right'; c.fillText('kaldır', e - 0.5 * g, y - 0.28 * g); c.textAlign = 'left'; }
+      });
+    }
+
+    /* okuma çizgisinde: ayağın şu an ne yapacağı */
+    foot(beat) {
+      const near = this.ped.reduce((b, p) => { for (const t of [p.a, p.b]) if (Math.abs(t - beat) < Math.abs(b - beat)) b = t; return b; }, 1e9);
+      const a = NO.pedalAt(this.ped, Math.abs(near - beat) < 0.3 ? near : beat), t = { down: 'BAS', change: 'YENİLE', hold: 'TUT', up: 'KALDIR' }[a]; if (!t) return;
+      const c = this.cx, g = this.g, fs = Math.max(12, 1.15 * g), y = Math.min((this.lay.P + 1.15) * g, this.h - (this.off || 0) - fs * 0.85);
+      c.font = '800 ' + fs + 'px system-ui, sans-serif'; const w = c.measureText(t).width + 1.4 * g, strong = a !== 'hold';
+      c.fillStyle = COL.paper; rr(c, this.play - w / 2, y - fs * 0.8, w, fs * 1.6, fs * 0.8); c.fill();
+      c.globalAlpha = strong ? 1 : 0.3; c.fillStyle = COL.P; rr(c, this.play - w / 2, y - fs * 0.8, w, fs * 1.6, fs * 0.8); c.fill(); c.globalAlpha = 1;
+      c.fillStyle = strong ? COL.paper : COL.P; c.textAlign = 'center'; c.fillText(t, this.play, y + fs * 0.36);
     }
 
     /* sabit duran anahtarlar */
@@ -214,6 +249,7 @@
         dig(m.beats, top + g); dig(m.beatType, top + 3 * g);
       }
       line(c, 0.8 * g, Y0, 0.8 * g, Y1, COL.ink, g * 0.16);
+      if (this.pedOn) { c.fillStyle = COL.P; c.font = 'italic 800 ' + Math.max(13, 1.5 * g) + 'px Georgia, serif'; c.fillText('Ped.', 1.1 * g, (this.lay.P + 1.65) * g); }
     }
 
     rest(r, cam) {

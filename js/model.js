@@ -106,6 +106,23 @@
     return score;
   }
 
+  /* Dosyada yazılı pedal: [{t, on}] vuruş olarak -> [[bas, kaldır]]. Uç uca gelenler "yenile" demektir. */
+  function readPedal(ev, notes, end) {
+    const on = [], out = [], starts = notes.map((n) => n.start);
+    let a = null;
+    for (const e of ev) { if (e.on) { if (a == null) a = e.t; } else if (a != null) { on.push([a, e.t]); a = null; } }
+    if (a != null) on.push([a, end]);
+    for (const s of on) {
+      // ayak notadan hemen sonra basar: işaret notanın kendisine yazılır
+      let k = null; for (const t of starts) if (t > s[0] - 0.5 && t <= s[0] + 0.1 && (k == null || t > k)) k = t;
+      const p = out[out.length - 1], from = k == null ? s[0] : k;
+      if (p && from - p[1] < 0.35) p[1] = from; // kısa kalkış = yenileme
+      if (p && p[1] - p[0] < 0.4) { p[1] = s[1]; continue; }
+      if (s[1] - from >= 0.4) out.push([from, Math.min(end, s[1])]);
+    }
+    return out.reduce((x, s) => x + s[1] - s[0], 0) > end * 0.15 ? out : null; // birkaç basış pedal yazılmış sayılmaz
+  }
+
   /* ---------- MusicXML ---------- */
   function parseMusicXML(text, fileName) {
     const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -136,6 +153,7 @@
     const endingState = { cur: null };
     const raw = [];
     let tempo = null, fifths = null;
+    const ped = {};
 
     used.forEach((pi, pIdx) => {
       let div = 1, beats = 4, beatType = 4, mStart = 0;
@@ -163,6 +181,8 @@
               break;
             }
             case 'direction': {
+              const pd = pIdx === 0 && c.getElementsByTagName('pedal')[0], pt = pd && pd.getAttribute('type');
+              if (pt) (ped[mi] = ped[mi] || []).push({ off: Math.max(0, pos + (parseFloat(txt(kid(c, 'offset'))) || 0) / div), type: pt });
               const s = c.getElementsByTagName('sound')[0];
               if (tempo === null && s && s.getAttribute('tempo')) tempo = parseFloat(s.getAttribute('tempo'));
               if (tempo === null) {
@@ -246,7 +266,14 @@
       for (const m of ms) for (const r of byM[m.written] || []) list.push(Object.assign({}, r, { start: m.start + r.off }));
       const notes = mergeTies(list);
       assignHands(notes, direct);
-      return finalize(Object.assign({}, base, { notes, measures: ms }));
+      const score = finalize(Object.assign({}, base, { notes, measures: ms })), pe = [];
+      for (const m of ms) for (const e of ped[m.written] || []) {
+        if (e.type === 'stop' || e.type === 'change' || e.type === 'discontinue') pe.push({ t: m.start + e.off, on: false });
+        if (e.type === 'start' || e.type === 'change' || e.type === 'resume') pe.push({ t: m.start + e.off, on: true });
+      }
+      const pedals = pe.length ? readPedal(pe, score.notes, score.endBeat) : null;
+      if (pedals) score.pedals = pedals;
+      return score;
     };
 
     const identity = measures.map((m, i) => i);
@@ -421,7 +448,7 @@
     p = 8 + hl;
     if (division & 0x8000) division = 480;
 
-    const raw = [], timesigs = [], tempos = [], keysigs = [];
+    const cc = {}, raw = [], timesigs = [], tempos = [], keysigs = [];
     for (let t = 0; t < ntr && p + 8 <= b.length; t++) {
       const id = str(4);
       const len = u32();
@@ -448,6 +475,7 @@
           const type = s & 0xf0, ch = s & 0x0f;
           const d1 = b[p++];
           const d2 = type === 0xc0 || type === 0xd0 ? 0 : b[p++];
+          if (type === 0xb0 && d1 === 64) { const k = t + ':' + ch; (cc[k] = cc[k] || []).push({ tick, on: d2 >= 64 }); }
           if (type === 0x90 && d2 > 0) {
             const k = ch * 128 + d1;
             (open[k] = open[k] || []).push({ tick, vel: d2 });
@@ -489,7 +517,11 @@
       if (measures.length > 5000) break;
     }
     const tempo = tempos.length ? 60000000 / tempos.sort((a, b) => a.tick - b.tick)[0].mpq : 120;
-    return finalize({ title: stripExt(fileName) || 'MIDI şarkısı', notes, measures, tempo, fifths, source: 'MIDI' });
+    const score = finalize({ title: stripExt(fileName) || 'MIDI şarkısı', notes, measures, tempo, fifths, source: 'MIDI' });
+    const pe = Object.values(cc).sort((x, y) => y.length - x.length)[0]; // aynı pedal birkaç kanala yazılmış olabilir
+    const pedals = pe ? readPedal(pe.map((e) => ({ t: q(e.tick), on: e.on })), score.notes, score.endBeat) : null;
+    if (pedals) score.pedals = pedals;
+    return score;
   }
 
   /* ---------- Demo: Neşeye Övgü (Beethoven, telifsiz) ---------- */

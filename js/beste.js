@@ -59,6 +59,7 @@
     make() {
       const s = arrange('original');
       s.pedal = true; // dinlerken ring ve vel kullanılır
+      s.pedals = s.measures.map((m) => [m.start, m.start + m.length]); // her ölçü başında yenile
       s.arr = { easy: () => arrange('easy').notes, medium: () => arrange('medium').notes };
       s.levelDesc = { easy: 'Sağ elde tek tek ezgi, sol elde kök ve beşli; fırtınada sol el iki tuşa birden basar.', medium: 'Sağ elde dalgalar sekizlik akar, sol el kök ve beşliye geçer.', original: 'Tam hâli: fırtınada sağ el de çift ses basar, sol el yürür.' };
       s.parts = [[0, 'Sessizlik'], [8, 'Adımlar'], [16, 'Dalga'], [24, 'Yükseliş'], [28, 'Fırtına'], [40, 'Umut'], [48, 'Yankı']];
