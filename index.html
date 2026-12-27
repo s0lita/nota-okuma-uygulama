@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=31">
+  <link rel="stylesheet" href="css/style.css?v=32">
 </head>
 <body>
   <!-- ANA SAYFA -->
@@ -90,6 +90,7 @@
       <div class="ttl"><b id="lTitle"></b><span id="lSub"></span></div>
       <div class="seg sm" id="segMode" role="group" aria-label="Çalışma biçimi"><button data-v="demo">Dinle</button><button data-v="wait">Beni bekle</button><button data-v="tempo">Tempoda</button></div>
       <label class="spd">Hız <select id="speed"><option value="40">%40</option><option value="60">%60</option><option value="80">%80</option><option value="100">%100</option></select></label>
+      <button id="btnKeys" class="pill kbt" type="button"><svg viewBox="0 0 24 18" aria-hidden="true"><rect x="1" y="1" width="22" height="16" rx="2"/><path d="M8.3 9v8M15.7 9v8M6.5 1v8h3.6V1M13.9 1v8h3.6V1"/></svg><span></span></button>
       <button id="btnFull" class="pill ic" type="button" aria-label="Tam ekran">⛶</button>
       <button class="pill ic" type="button" data-open="settings" aria-label="Ayarlar">⚙</button>
     </header>
@@ -125,6 +126,7 @@
     <div class="set"><span>Parmak numaraları</span><div class="seg sm" data-set="fingers"><button data-v="on">Göster</button><button data-v="off">Gizle</button></div></div>
     <div class="set"><span>Basılacak tuşu göster</span><div class="seg sm" data-set="hint"><button data-v="on">Hep</button><button data-v="stuck">Takılınca</button><button data-v="off">Hiç</button></div></div>
     <div class="set"><span>Pedal çizgisi<br><small class="mut">Ayağın basacağı ve kaldıracağı yerler.</small></span><div class="seg sm" data-set="pedal"><button data-v="both">İki elde</button><button data-v="on">Hep</button><button data-v="off">Gizle</button></div></div>
+    <div class="set"><span>Büyük klavye<br><small class="mut">Gizlenince nota büyür, ince klavye kalır.</small></span><div class="seg sm" data-set="kb"><button data-v="on">Göster</button><button data-v="off">Gizle</button></div></div>
     <div class="set"><span>Dinleme</span><div class="seg sm" data-set="strict"><button data-v="easy">Kolay kabul et</button><button data-v="normal">Normal</button><button data-v="strict">Tam doğru</button></div></div>
     <div class="set"><span>Zamanlama</span><div class="seg sm" data-set="time"><button data-v="easy">Rahat</button><button data-v="strict">Sıkı</button></div></div>
     <div class="set"><span>Klavyenin tuş sayısı</span><div class="seg sm" data-set="size"><button data-v="88">88</button><button data-v="76">76</button><button data-v="61">61</button></div></div>
@@ -136,26 +138,26 @@
   <div id="toast" role="status"></div>
 
   <script src="lib/jszip.min.js"></script>
-  <script src="js/model.js?v=31"></script>
-  <script src="js/songs.js?v=31"></script>
-  <script src="js/repertoire.js?v=31"></script>
-  <script src="js/beste.js?v=31"></script>
-  <script src="js/pedal.js?v=31"></script>
-  <script src="js/simplify.js?v=31"></script>
-  <script src="js/fingering.js?v=31"></script>
-  <script src="js/hands.js?v=31"></script>
-  <script src="js/analysis.js?v=31"></script>
-  <script src="js/audio.js?v=31"></script>
-  <script src="js/ear.js?v=31"></script>
-  <script src="js/follow.js?v=31"></script>
-  <script src="js/mic.js?v=31"></script>
-  <script src="js/lesson.js?v=31"></script>
-  <script src="js/stage.js?v=31"></script>
-  <script src="js/teknik.js?v=31"></script>
-  <script src="js/bilgi.js?v=31"></script>
-  <script src="js/kulak.js?v=31"></script>
-  <script src="js/keys.js?v=31"></script>
-  <script src="js/calib.js?v=31"></script>
-  <script src="js/app.js?v=31"></script>
+  <script src="js/model.js?v=32"></script>
+  <script src="js/songs.js?v=32"></script>
+  <script src="js/repertoire.js?v=32"></script>
+  <script src="js/beste.js?v=32"></script>
+  <script src="js/pedal.js?v=32"></script>
+  <script src="js/simplify.js?v=32"></script>
+  <script src="js/fingering.js?v=32"></script>
+  <script src="js/hands.js?v=32"></script>
+  <script src="js/analysis.js?v=32"></script>
+  <script src="js/audio.js?v=32"></script>
+  <script src="js/ear.js?v=32"></script>
+  <script src="js/follow.js?v=32"></script>
+  <script src="js/mic.js?v=32"></script>
+  <script src="js/lesson.js?v=32"></script>
+  <script src="js/stage.js?v=32"></script>
+  <script src="js/teknik.js?v=32"></script>
+  <script src="js/bilgi.js?v=32"></script>
+  <script src="js/kulak.js?v=32"></script>
+  <script src="js/keys.js?v=32"></script>
+  <script src="js/calib.js?v=32"></script>
+  <script src="js/app.js?v=32"></script>
 </body>
 </html>

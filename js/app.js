@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '31';
+  const VERSION = '32';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -23,8 +23,8 @@
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !/claude/.test(location.host)) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /* ---------- ayarlar ---------- */
-  const DEF = { names: 'solfege', oct: 'on', fingers: 'on', hint: 'on', pedal: 'both', strict: 'normal', time: 'easy', size: '88', color: 'dark' };
-  const OK = { names: ['solfege', 'letter', 'off'], oct: ['on', 'all', 'off'], fingers: ['on', 'off'], hint: ['on', 'stuck', 'off'], pedal: ['both', 'on', 'off'], strict: ['easy', 'normal', 'strict'], time: ['easy', 'strict'], size: ['88', '76', '61'], color: ['dark', 'warm', 'light'] };
+  const DEF = { names: 'solfege', oct: 'on', fingers: 'on', hint: 'on', pedal: 'both', strict: 'normal', time: 'easy', size: '88', color: 'dark', kb: 'on' };
+  const OK = { names: ['solfege', 'letter', 'off'], oct: ['on', 'all', 'off'], fingers: ['on', 'off'], hint: ['on', 'stuck', 'off'], pedal: ['both', 'on', 'off'], strict: ['easy', 'normal', 'strict'], time: ['easy', 'strict'], size: ['88', '76', '61'], color: ['dark', 'warm', 'light'], kb: ['on', 'off'] };
   const S = Object.assign({}, DEF, store.get('kn2-set', {}));
   for (const k in DEF) if (!OK[k].includes(S[k])) S[k] = DEF[k];
   const style = () => (S.names === 'letter' ? 'letter' : 'solfege');
@@ -214,6 +214,8 @@
     stage.opts = { names: S.names !== 'off' && !q, fingers: S.fingers === 'on' && !q, style: style(), oct: S.oct };
     if (L.step && L.step.rhythm) Object.assign(stage.opts, { count: true, names: true, fingers: false });
     keys.oct = S.oct !== 'off';
+    const hide = S.kb === 'off', b = $('btnKeys'); $('lesson').classList.toggle('nokb', hide);
+    b.setAttribute('aria-label', hide ? 'Büyük klavyeyi göster' : 'Büyük klavyeyi gizle'); b.querySelector('span').textContent = hide ? 'Klavyeyi göster' : 'Klavyeyi gizle';
     keys.style = style(); keys.size = { 88: [21, 108], 76: [28, 103], 61: [36, 96] }[S.size]; keys.lo = null;
     if (cur === 'lesson' && L.lesson) { stage.ped = pedOf(L.step); stage.resize(true); showKeys(); L.dirty = true; }
   }
@@ -905,6 +907,7 @@
   $('btnRe').onclick = () => { if (L.step && L.step.echo && L.lesson && !L.lesson.done && L.ph >= 0) { audio.ensure(); return echoPlay(L.ph); } if (L.look) return lookEnd(); begin(L.mode); };
   $('btnPass').onclick = () => { if (L.look) return lookEnd(); if (L.lesson && L.mode === 'wait' && !L.halt) L.lesson.pass(); };
   $('ear').onclick = async () => { if (midiN) return; if (mic.on) { mic.stop(); earUI(); } else if (await openMic()) say('Dinliyorum, çalabilirsin', 'ok'); };
+  $('btnKeys').onclick = () => { S.kb = S.kb === 'off' ? 'on' : 'off'; store.set('kn2-set', S); setUI(); applyLook(); };
   $('btnFull').onclick = () => {
     const d = document, el = d.documentElement, on = d.fullscreenElement || d.webkitFullscreenElement;
     const f = on ? d.exitFullscreen || d.webkitExitFullscreen : el.requestFullscreen || el.webkitRequestFullscreen;

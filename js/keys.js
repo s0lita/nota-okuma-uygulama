@@ -23,7 +23,7 @@
       if (midis.length && Math.min(...midis) > 71) lo = Math.min(...midis);
       if (midis.length && Math.max(...midis) < 48) hi = Math.max(...midis);
       if (!W(lo)) lo--; if (!W(hi)) hi++;
-      const width = this.el.clientWidth || 900, fit = Math.floor(width / 40);
+      const width = this.el.clientWidth || (this.strip && this.strip.clientWidth) || 900, fit = Math.floor(width / 40);
       const count = () => { let n = 0; for (let m = lo; m <= hi; m++) if (W(m)) n++; return n; };
       for (let t = 0; count() < Math.max(14, fit) && t < 200 && (lo > LO || hi < HI); t++) { if (t % 2 ? hi < HI : lo <= LO) { hi++; if (!W(hi)) hi++; } else { lo--; if (!W(lo)) lo--; } }
       lo = Math.min(lo, 105); hi = Math.max(hi, lo + 12); if (!W(hi)) hi++;
@@ -67,9 +67,12 @@
     }
 
     flash(m, cls) {
-      const k = this.keys.get(m); if (!k) return;
-      k.classList.remove('good', 'badk'); void k.offsetWidth; k.classList.add(cls);
-      clearTimeout(k.t); k.t = setTimeout(() => k.classList.remove(cls), 500);
+      // ince şeritte de yansın: büyük klavye gizliyken tek gösterge odur
+      for (const k of [this.keys.get(m), this.sk && this.sk.get(m)]) {
+        if (!k) continue;
+        k.classList.remove('good', 'badk'); void k.getBoundingClientRect(); k.classList.add(cls);
+        clearTimeout(k.t); k.t = setTimeout(() => k.classList.remove(cls), 500);
+      }
     }
 
     down(m, on) { const k = this.keys.get(m); if (k) k.classList.toggle('down', on); }
