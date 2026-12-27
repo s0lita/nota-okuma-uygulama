@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '32';
+  const VERSION = '33';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -670,6 +670,19 @@
   }
   /* bu adımda pedal gösterilir mi: önce eller tek tek öğrenilir, pedal iki elde eklenir */
   const pedOf = (st) => (st && !st.quiz && !st.rhythm && st.sight == null && L.ped && (base.drill || S.pedal === 'on' || (S.pedal === 'both' && st.hand === 'both')) ? L.ped : []);
+  /* Pedallı yerde "Beni bekle" de akar: basınca nota süresi kadar yürür (ayak ne zaman basılı, ne zaman kalkar görülür), sıradaki notada durup bekler */
+  const flows = () => L.mode === 'wait' && !!L.step && pedOf(L.step).some((p) => p.a < L.step.to - 0.01 && p.b > L.step.from + 0.01);
+  /* akış nereye kadar: sıradaki nota, o yoksa son sesin ya da pedalın bittiği yer */
+  function flowEnd(l) {
+    if (l.cur) return l.cur.start;
+    const g = l.groups[l.groups.length - 1], p = L.ped.find((x) => x.a <= g.start + 0.05 && x.b > g.start + 0.05);
+    return Math.min(L.step.to, Math.max(...g.notes.map((n) => n.start + n.dur), p ? p.b : 0));
+  }
+  /* pedal dersinde akarken ayağa ne yapacağını söyle; sıradaki notayı bir vuruş kala göster */
+  function flowSay(l, beat) {
+    const u = 4 / base.measures[0].beatType, left = flowEnd(l) - beat;
+    return !base.drill || beat <= l.groups[0].start + 0.001 || left < (l.cur ? u + 0.01 : 0.01) ? '' : NO.pedalAt(L.ped, beat + 0.06) === 'hold' ? 'hold' : 'up';
+  }
   const partOf = (i) => { const p = (base.parts || []).filter((x) => x[0] <= i).pop(); return p ? ' · ' + p[1] : ''; };
   const FNAME = ['', 'başparmak', 'işaret', 'orta', 'yüzük', 'serçe'];
   function intro() {
@@ -680,7 +693,7 @@
       const mk = new Map(); NO.Hands.fillHand(p.map, h).forEach((v, fg) => mk.set(v.midi, { hand: h, finger: fg, plays: v.midi === f.midi }));
       return `<div><h3>${HAND[h]}: ${f.finger}. parmak (${FNAME[f.finger]}) ${f.midi === 60 ? 'Orta Do' : nm(f.midi)} tuşunda. <span class="mut">${esc(f.midi === 60 ? '' : cap(NO.Hands.whereFromMiddleC(f.midi, style())))}</span></h3>${NO.Hands.miniKeyboard(mk, { nameStyle: style() })}</div>`;
     }).join('');
-    sheet(`<h2>${esc(stepName(st))}</h2><p>${st.mode === 'tempo' ? 'Önce bir ölçü sayacağım, sonra nota akacak. Çizgiye gelen notayı çal.' : 'Sen doğru tuşa basana kadar beklerim.'} ${st.rhythm ? 'Notanın altındaki sayı, basacağın vuruş. “2-3” yazıyorsa 2’de bas, 3 bitene kadar tut. “ve”, iki vuruşun tam ortası. Sesli sayarak çal.' : 'Parmaklar: başparmak 1, serçe 5.' + (hs.includes('L') ? ' <b>Sol elde sıra tersinedir:</b> serçe (5) en solda, başparmak (1) en sağda durur.' : '')}</p>${base.tip ? `<p class="tipbox">${base.tip}</p>` : pedOf(st).some((p) => p.a < st.to && p.b > st.from) ? '<p class="tipbox"><b>Pedal:</b> alttaki mor çizgi boyunca ayağın basılı durur, “yenile” yazan yerde kaldırıp hemen geri basarsın. Zor gelirse önce pedalsız çal.</p>' : ''}${st.hand === 'both' && base.fixed && !base.drill && !midiN && !Object.keys(store.get('kn2-tini', null) || {}).length ? '<p class="tipbox">Piyanonun sesini daha tanımıyorum. Önce sağ ve sol eli ayrı ayrı çal, sonra iki eli birlikte daha doğru duyarım.</p>' : ''}<div class="hands">${kb}</div><div class="row end"><button class="btn line" data-a="demo">Önce dinle</button><button class="btn" data-a="go">Elim hazır, başla</button></div>`, (a) => begin(a === 'demo' ? 'demo' : st.mode));
+    sheet(`<h2>${esc(stepName(st))}</h2><p>${st.mode === 'tempo' ? 'Önce bir ölçü sayacağım, sonra nota akacak. Çizgiye gelen notayı çal.' : 'Sen doğru tuşa basana kadar beklerim.' + (flows() ? ' Basınca nota akar, sıradaki notada yine dururum: çizgiye gelmeden basma.' : '')} ${st.rhythm ? 'Notanın altındaki sayı, basacağın vuruş. “2-3” yazıyorsa 2’de bas, 3 bitene kadar tut. “ve”, iki vuruşun tam ortası. Sesli sayarak çal.' : 'Parmaklar: başparmak 1, serçe 5.' + (hs.includes('L') ? ' <b>Sol elde sıra tersinedir:</b> serçe (5) en solda, başparmak (1) en sağda durur.' : '')}</p>${base.tip ? `<p class="tipbox">${base.tip}</p>` : pedOf(st).some((p) => p.a < st.to && p.b > st.from) ? '<p class="tipbox"><b>Pedal:</b> alttaki mor çizgi boyunca ayağın basılı durur, “yenile” yazan yerde kaldırıp hemen geri basarsın. Zor gelirse önce pedalsız çal.</p>' : ''}${st.hand === 'both' && base.fixed && !base.drill && !midiN && !Object.keys(store.get('kn2-tini', null) || {}).length ? '<p class="tipbox">Piyanonun sesini daha tanımıyorum. Önce sağ ve sol eli ayrı ayrı çal, sonra iki eli birlikte daha doğru duyarım.</p>' : ''}<div class="hands">${kb}</div><div class="row end"><button class="btn line" data-a="demo">Önce dinle</button><button class="btn" data-a="go">Elim hazır, başla</button></div>`, (a) => begin(a === 'demo' ? 'demo' : st.mode));
   }
   function sheet(html, act) {
     $('sheetIn').innerHTML = html; $('sheet').hidden = false;
@@ -701,7 +714,7 @@
   function run(mode) {
     player.stop(); hush(); rec.drop(); L.hold = null; $('count').hidden = true;
     const st = L.step, ms = base.measures; if (!st) return;
-    L.mode = L.want = mode; L.halt = false; L.aim = null; L.marks = new Map(); L.last = performance.now(); L.dirty = true; L.help = false; L.src = '';
+    L.mode = L.want = mode; L.halt = false; L.aim = null; L.fin = null; L.fs = ''; L.at = -1e9; L.marks = new Map(); L.last = performance.now(); L.dirty = true; L.help = false; L.src = '';
     [...$('segMode').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === mode));
     $('btnPass').hidden = mode !== 'wait';
     const pct = +$('speed').value, spb = 60 / (base.tempo * pct / 100);
@@ -790,6 +803,7 @@
     if (L.step.sight != null) { hint.textContent = 'Durma, gözün hep bir sonraki notada'; return; }
     if (L.step.quiz && !L.help) { hint.textContent = 'Bu hangi nota? Oku ve tuşuna bas'; return; }
     if (L.step.rhythm) { const n = g.notes[0], u = 4 / base.measures[0].beatType, d = n.dur / u; hint.innerHTML = `<div><em class="R">${esc(NO.countLabel(base, n))}</em> <small>${d >= 1.5 ? 'bas ve ' + String(d).replace('.', ',') + ' vuruş tut' : d === 1 ? 'bir vuruş' : 'kısa'}</small></div>`; return; }
+    if (L.fs) { hint.innerHTML = `<div><em class="P">Ayak: ${L.fs === 'hold' ? 'tut' : 'kaldır'}</em> <small>${L.fs === 'hold' ? 'pedal basılı kalsın, sesi dinle' : 'ayağını gevşet, ses sussun'}</small></div>`; return; }
     const parts = [];
     for (const h of ['L', 'R']) {
       const ns = g.notes.filter((n) => n.hand === h); if (!ns.length) continue;
@@ -805,7 +819,7 @@
   function markKeys(ids) {
     const map = new Map(), l = L.lesson, g = l && target(l);
     if (ids) ids.forEach((n) => map.set(n.midi, { hand: n.hand, finger: n.finger }));
-    else if (L.look || (g && L.step.sight != null)) { if (L.look) for (const n of L.first || []) map.set(n.midi, { hand: n.hand, finger: n.finger }); } else if (g && !(L.step.echo && L.halt) && (L.step.quiz ? L.help || (L.step.echo && g.start % base.measures[0].length < 0.01) : S.hint === 'on' || (S.hint === 'stuck' && L.help))) for (const n of g.notes) map.set(n.midi, { hand: n.hand, finger: n.finger, ok: g.ok.has(n.midi) });
+    else if (L.fs) { /* akarken sıradaki tuşu erken gösterme */ } else if (L.look || (g && L.step.sight != null)) { if (L.look) for (const n of L.first || []) map.set(n.midi, { hand: n.hand, finger: n.finger }); } else if (g && !(L.step.echo && L.halt) && (L.step.quiz ? L.help || (L.step.echo && g.start % base.measures[0].length < 0.01) : S.hint === 'on' || (S.hint === 'stuck' && L.help))) for (const n of g.notes) map.set(n.midi, { hand: n.hand, finger: n.finger, ok: g.ok.has(n.midi) });
     const k = [...map].map(([m, v]) => m + v.hand + v.finger + !!v.ok).join();
     if (k !== L.markKey) { L.markKey = k; keys.mark(map); }
   }
@@ -843,10 +857,17 @@
     if (how !== 'skip') { dayAdd(Math.min(10, (performance.now() - (L.adv || performance.now())) / 1000)); L.adv = performance.now(); } // sadece gerçekten çalınan süre
     if (how === 'skip') { g.notes.forEach((n) => { if (L.marks.get(n.id) !== 'ok') L.marks.set(n.id, 'bad'); }); } else g.notes.forEach((n) => L.marks.set(n.id, 'ok'));
     if (L.mode === 'wait' && !L.step.rhythm && !L.step.echo) { const k = L.step.quiz ? 1 : 0.5, bad = how === 'skip' || g.bad > 0; if (g.midis.length === 1) weakAdd(g.midis[0], bad, k); }
-    L.last = performance.now(); L.help = false; L.dirty = true; prompt();
+    L.last = performance.now(); L.help = false; L.dirty = true;
+    if (flows()) {
+      const l = L.lesson, early = (g.start - L.beat) * l.spb;
+      L.at = how === 'skip' ? flowEnd(l) : g.start; L.fs = how === 'skip' ? '' : flowSay(l, g.start + 0.01);
+      if (base.drill && how !== 'skip' && early > 0.6) say('✓ ' + nm(g.midis[0]) + ' · erken: çizgiye gelmesini bekle', 'ok');
+    }
+    prompt();
     if (L.step.echo && L.lesson.cur) { const i = NO.measureIndexAt(base, L.lesson.cur.start); if (i !== L.ph) { L.halt = true; const l = L.lesson; say(g.bad ? 'Buldun' : '✓ Aynısını çaldın', 'ok'); L.et = setTimeout(() => { if (L.lesson === l && cur === 'lesson' && $('settings').hidden) echoPlay(i); }, 1100); } }
   }
   function onDone(r) {
+    if (flows() && !r.flow) { r.flow = true; L.fin = r; return; } // son nota da sonuna kadar aksın, ayak kalksın
     // ritimde son nota da sonuna kadar tutulmalı: sonucu o zaman göster
     if (L.step.rhythm && L.hold && !r.late) {
       const l = L.lesson, h = L.hold; r.late = true;
@@ -950,8 +971,14 @@
         if (!L.halt) { const a = aim(l, b); if (a !== L.aim) { L.aim = a; prompt(); } markKeys(); }
       }
     } else if (l) {
-      const to = l.cur ? l.cur.start : L.step.to, d = to - L.beat;
-      beat = Math.abs(d) < 0.004 ? to : L.beat + d * (1 - Math.exp(-dt / 70));
+      const fl = flows(), to = fl ? flowEnd(l) : l.cur ? l.cur.start : L.step.to, near = fl ? Math.min(to, Math.max(L.at, L.beat)) : to, d = near - L.beat;
+      beat = Math.abs(d) < 0.004 ? near : L.beat + d * (1 - Math.exp(-dt / 70));
+      if (fl) {
+        // çalınan notaya yetişince dinletirkenki hızla ak
+        if (beat >= L.at && $('sheet').hidden && $('settings').hidden) beat = Math.min(to, Math.max(beat, L.beat + (dt / 1000) * (base.tempo * +$('speed').value / 6000)));
+        if (beat < to - 0.004) L.last = t; else if (L.fin) { const r = L.fin; L.fin = null; onDone(r); }
+        const f = flowSay(l, beat); if (f !== L.fs) { L.fs = f; L.dirty = true; prompt(); }
+      }
       markKeys();
       const wait = t - L.last;
       if (wait > (L.step.quiz ? 8000 : 4000) && !L.help && $('sheet').hidden) { L.help = true; if (L.step.quiz) prompt(); }
