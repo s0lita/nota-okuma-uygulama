@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '34';
+  const VERSION = '35';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -621,7 +621,24 @@
 
   const nextStep = () => { const t = today(); if (t && t.next) return t.next; const s = starsOf(songKey, level); return plan.steps.find((x) => !s[x.id]) || plan.steps[plan.steps.length - 1]; };
   const stepName = (st) => (st.title ? st.title : st.sec >= 0 ? 'Bölüm ' + (st.sec + 1) + ' · ' + HAND[st.hand] : st.mode === 'wait' ? 'Tamamı · seni beklerim' : 'Tamamı · tempoda %' + st.pct);
+  /* klavyenin tamamı; telefonda uçları kesilir ki yazı okunsun */
+  function keyMap(mk) {
+    let [lo, hi] = { 88: [21, 108], 76: [28, 103], 61: [36, 96] }[S.size]; const ms = [...mk.keys()];
+    if (window.innerWidth < 700) { lo = Math.max(lo, Math.min(36, Math.floor(Math.min(...ms) / 12) * 12)); hi = Math.min(hi, Math.max(84, Math.ceil(Math.max(...ms) / 12) * 12)); }
+    return NO.Hands.doMap(mk, { lo, hi, style: style() });
+  }
+  /* her şarkıda: hangi tuşlar kullanılıyor, eller nereden başlıyor, yazan Do'lar piyanoda hangileri */
+  function whereUI() {
+    const ns = L.notes, box = $('doYer'); box.hidden = !!base.rhythm || !ns.length; if (box.hidden) return;
+    const mk = new Map(), D = S.names === 'letter' ? 'C' : 'Do'; for (const h of ['L', 'R']) for (const n of ns) if (n.hand === h) mk.set(n.midi, { hand: h, soft: true });
+    const first = ['L', 'R'].map((h) => { const f = ns.filter((n) => n.hand === h), t = Math.min(...f.map((n) => n.start)); return f.filter((n) => n.start < t + 0.04).sort((a, b) => a.midi - b.midi); }).filter((x) => x.length);
+    for (const f of first) for (const n of f) mk.set(n.midi, { hand: n.hand, name: f.length === 1 ? esc(NO.noteName(n, style())) : '' });
+    const dos = [...new Set(ns.map((n) => n.midi))].filter((m) => m % 12 === 0).sort((a, b) => a - b);
+    box.innerHTML = `<h2>Hangi tuşlar?</h2>${keyMap(mk)}<div class="yer">${first.map((f) => `<p><em class="${f[0].hand}">${HAND[f[0].hand]} başlarken: ${f.map((n) => esc(NO.noteName(n, style()) + ' ' + n.octave)).join(' + ')}</em> ${esc(NO.Hands.whereLong(f[0].midi, style()))}${f[0].finger ? ' ' + f[0].finger + '. parmak.' : ''}</p>`).join('')}</div>${dos.length ? `<p class="mut">Bu şarkıdaki ${D}’lar: ${dos.map((m) => m === 60 ? `<b>${D} 4</b> Orta ${D}` : `<b>${D} ${NO.Hands.doNo(m)}</b> ${esc(NO.Hands.whereShort(m, style()))}`).join(' · ')}</p>` : ''}`;
+  }
+
   function songUI() {
+    whereUI();
     $('sTitle').textContent = base.title;
     [...$('segLevel').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === level));
     $('segLevel').hidden = !!(base.rhythm || base.fixed);
@@ -929,9 +946,8 @@
   $('btnYer').onclick = () => {
     const l = L.lesson, g = l && target(l); if (!g || L.halt || !$('sheet').hidden) return;
     const mk = new Map(), full = (n) => NO.noteName(n, style()) + ' ' + n.octave; g.notes.forEach((n) => mk.set(n.midi, { hand: n.hand, name: esc(NO.noteName(n, style())) }));
-    let [lo, hi] = keys.size; if (window.innerWidth < 700) { lo = Math.max(lo, Math.min(36, Math.floor(Math.min(...g.midis) / 12) * 12)); hi = Math.min(hi, Math.max(84, Math.ceil(Math.max(...g.midis) / 12) * 12)); } // telefonda uçları kes, yazı okunsun
     const D = S.names === 'letter' ? 'C' : 'Do';
-    sheet(`<h2>Hangi tuş?</h2>${NO.Hands.doMap(mk, { lo, hi, style: style() })}<div class="yer">${g.notes.map((n) => `<p><em class="${n.hand}">${HAND[n.hand]}: ${esc(full(n))}</em> ${esc(NO.Hands.whereLong(n.midi, style()))}${n.finger ? ' ' + n.finger + '. parmak.' : ''}</p>`).join('')}</div><p class="tipbox"><b>Orta ${D} nerede?</b> Piyanonun ortasında, marka yazısının altında. İkili siyah tuşların hemen solundaki beyaz tuş hep ${D}’dur. Piyanoda numara yazmaz: 4 = Orta ${D}, sayı büyürse sağa, küçülürse sola git.</p><div class="row end"><button class="btn" data-a="ok">Buldum</button></div>`, () => { L.last = performance.now(); L.dirty = true; });
+    sheet(`<h2>Hangi tuş?</h2>${keyMap(mk)}<div class="yer">${g.notes.map((n) => `<p><em class="${n.hand}">${HAND[n.hand]}: ${esc(full(n))}</em> ${esc(NO.Hands.whereLong(n.midi, style()))}${n.finger ? ' ' + n.finger + '. parmak.' : ''}</p>`).join('')}</div><p class="tipbox"><b>Orta ${D} nerede?</b> Piyanonun ortasında, marka yazısının altında. İkili siyah tuşların hemen solundaki beyaz tuş hep ${D}’dur. Piyanoda numara yazmaz: 4 = Orta ${D}, sayı büyürse sağa, küçülürse sola git.</p><div class="row end"><button class="btn" data-a="ok">Buldum</button></div>`, () => { L.last = performance.now(); L.dirty = true; });
   };
   $('btnPass').onclick = () => { if (L.look) return lookEnd(); if (L.lesson && L.mode === 'wait' && !L.halt) L.lesson.pass(); };
   $('ear').onclick = async () => { if (midiN) return; if (mic.on) { mic.stop(); earUI(); } else if (await openMic()) say('Dinliyorum, çalabilirsin', 'ok'); };

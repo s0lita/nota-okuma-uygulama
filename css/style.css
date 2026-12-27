@@ -152,3 +152,5 @@ p{margin:0}
 .dm-n{font:800 18px system-ui,sans-serif;text-anchor:middle}.dm-n.R,.dm-a.R{fill:#1f6fd6}.dm-n.L,.dm-a.L{fill:var(--L)}[data-theme=dark] .dm-n.R,[data-theme=dark] .dm-a.R{fill:#76adff}[data-theme=dark] .dm-n.L,[data-theme=dark] .dm-a.L{fill:#ff9a57}
 .yer{display:grid;gap:8px}.yer p{margin:0;font-size:18px}.yer em{font-style:normal;font-weight:700;color:#fff;padding:1px 8px;border-radius:8px;margin-right:4px;white-space:nowrap}.yer .R{background:var(--R)}.yer .L{background:var(--L)}
 @media(max-width:480px){.say{gap:8px 6px}.say .pill,.say .ear{padding:0 11px;font-size:14px}}
+#doYer{display:grid;gap:10px}#doYer h2,#doYer p{margin:0}#doYer .yer p{font-size:16px}
+.domap .mk-b.R.soft{fill:#234f8c}.domap .mk-b.L.soft{fill:#8a3f12}[data-theme=dark] .domap .mk-b.R.soft{fill:#1c4278}[data-theme=dark] .domap .mk-b.L.soft{fill:#74350f}.domap .mk-b{stroke:#0b1113;stroke-width:1.5}

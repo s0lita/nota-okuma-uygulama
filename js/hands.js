@@ -134,10 +134,10 @@
   function doMap(marks, o) {
     const lo = o.lo, hi = o.hi, W = 20, top = 34, H = 84, D = o.style === 'letter' ? 'C' : 'Do', x = new Map(); let n = 0, s = '', b = '';
     for (let m = lo; m <= hi; m++) if (!NO.isBlack(m)) x.set(m, n++ * W);
-    const tag = (m, cx) => { const k = marks.get(m); return k ? '<path d="M' + (cx - 8) + ' ' + (top - 13) + 'h16l-8 11z" class="dm-a ' + k.hand + '"/><text x="' + cx + '" y="' + (top - 17) + '" class="dm-n ' + k.hand + '">' + k.name + '</text>' : ''; };
+    const tag = (m, cx) => { const k = marks.get(m); return k && k.name ? '<path d="M' + (cx - 8) + ' ' + (top - 13) + 'h16l-8 11z" class="dm-a ' + k.hand + '"/><text x="' + cx + '" y="' + (top - 17) + '" class="dm-n ' + k.hand + '">' + k.name + '</text>' : ''; };
     for (let m = lo; m <= hi; m++) {
-      const k = marks.get(m), c = k ? ' ' + k.hand + ' plays' : '';
-      if (NO.isBlack(m)) { if (!x.has(m - 1)) continue; const q = x.get(m - 1) + W - 6; b += '<rect x="' + q + '" y="' + top + '" width="12" height="50" rx="2" class="mk-b' + (k ? ' ' + k.hand : '') + '"/>' + tag(m, q + 6); continue; }
+      const k = marks.get(m), c = k ? ' ' + k.hand + (k.soft ? '' : ' plays') : '';
+      if (NO.isBlack(m)) { if (!x.has(m - 1)) continue; const q = x.get(m - 1) + W - 6; b += '<rect x="' + q + '" y="' + top + '" width="12" height="50" rx="2" class="mk-b' + (k ? ' ' + k.hand + (k.soft ? ' soft' : '') : '') + '"/>' + tag(m, q + 6); continue; }
       const q = x.get(m), C = m % 12 === 0;
       s += '<rect x="' + (q + 0.5) + '" y="' + top + '" width="' + (W - 1) + '" height="' + H + '" rx="2" class="mk-w' + (C ? ' dm-c' : '') + (m === MID_C ? ' midc' : '') + c + '"/>' + tag(m, q + W / 2);
       if (C) s += '<text x="' + (q + W / 2) + '" y="' + (top + H + 24) + '" class="dm-t' + (m === MID_C ? ' midc' : '') + '">' + cName(doNo(m), D) + (m === MID_C ? ' (4)' : '') + '</text>';
