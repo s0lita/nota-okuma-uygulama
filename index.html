@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=30">
+  <link rel="stylesheet" href="css/style.css?v=31">
 </head>
 <body>
   <!-- ANA SAYFA -->
@@ -28,26 +28,52 @@
       <div><h2>Önce klavyeni tanıyayım</h2><p>Altı tuşa basacaksın, 1 dakika sürer. Senin piyanonun sesini öğrenir, konuşma ve gürültüyle karıştırmam.</p></div>
       <button class="btn" type="button" data-open="calib">Klavyemi tanıt</button>
     </section>
-    <h2>Senin için bestelendi</h2>
-    <div id="beste" class="grid one"></div>
-    <div class="row between wrap"><h2>Isınma</h2><p id="today" class="mut"></p></div>
-    <div id="warm" class="grid"></div>
-    <h2>Ritim</h2>
-    <div id="rhythm" class="grid"></div>
-    <h2>Pedal</h2>
-    <div id="pedal" class="grid"></div>
-    <h2>Şarkılar</h2>
-    <div id="songs"></div>
-    <div id="mineH" class="row between"><h2>Benim şarkılarım</h2><button id="btnAdd" class="btn line" type="button">Şarkı ekle</button></div>
-    <input id="file" type="file" multiple hidden accept=".mid,.midi,.kar,.xml,.musicxml,.mxl,audio/midi,audio/x-midi">
+    <nav id="tabs" class="tabs" aria-label="Bölümler"><button data-t="bugun">Bugün</button><button data-t="sarki">Şarkılar</button><button data-t="kulak">Kulak</button><button data-t="teknik">Teknik</button><button data-t="bilgi">Bilgi</button></nav>
     <p id="err" class="err" role="alert" hidden></p>
-    <div id="mine" class="grid"></div>
-    <p class="foot">MIDI (.mid) ya da MusicXML (.mxl, .musicxml) dosyaları eklenebilir. Şarkıların sadece bu tablette durur, hiçbir yere gönderilmez. <span id="ver"></span></p>
+    <section class="tab" data-tab="bugun">
+      <div class="row between wrap"><h2>Günün çalışması</h2><p id="today" class="mut"></p></div>
+      <div id="mix" class="card day"></div>
+      <h2>Yol haritan</h2>
+      <p class="mut">Piyanoda ustalaşmak yıllar ister; bu dört basamak sağlam bir temel atar. Sıra, ABRSM’nin piyano sınavlarının ilk basamaklarına göre hazırlandı. Bir basamağı bitirmeden sonrakine göz atabilirsin.</p>
+      <div id="yol" class="yol"></div>
+    </section>
+    <section class="tab" data-tab="sarki">
+      <div id="besteH"><h2>Senin için bestelendi</h2></div>
+      <div id="beste" class="grid one"></div>
+      <div id="songsH"><h2>Şarkılar</h2></div>
+      <div id="songs"></div>
+      <div id="mineH" class="row between"><h2>Benim şarkılarım</h2><button id="btnAdd" class="btn line" type="button">Şarkı ekle</button></div>
+      <input id="file" type="file" multiple hidden accept=".mid,.midi,.kar,.xml,.musicxml,.mxl,audio/midi,audio/x-midi">
+      <div id="mine" class="grid"></div>
+      <p class="foot">MIDI (.mid) ya da MusicXML (.mxl, .musicxml) dosyaları eklenebilir. Şarkıların sadece bu tablette durur, hiçbir yere gönderilmez.</p>
+    </section>
+    <section class="tab" data-tab="kulak">
+      <div><h2>Müzik kulağı</h2><p class="mut">Duyduğunu tanımayı ve piyanoda bulmayı öğretir. Az ama her gün oyna; cevaptan önce sesi içinden söyle.</p></div>
+      <div id="kulak" class="grid"></div>
+    </section>
+    <section class="tab" data-tab="teknik">
+      <h2>Isınma ve nota okuma</h2>
+      <div id="warm" class="grid"></div>
+      <div><h2>İlk bakışta çal</h2><p class="mut">Her seferinde yepyeni bir parça. Önce 30 saniye bakarsın, sonra durmadan çalarsın.</p></div>
+      <div id="sight" class="grid"></div>
+      <div><h2>Gamlar, arpejler, akorlar</h2><p class="mut">Parmak numaralarına uy; hız kendiliğinden gelir. Günde bir ya da iki tane yeter.</p></div>
+      <div id="tek"></div>
+      <h2>Ritim</h2>
+      <div id="rhythm" class="grid"></div>
+      <h2>Pedal</h2>
+      <div id="pedal" class="grid"></div>
+    </section>
+    <section class="tab" data-tab="bilgi">
+      <div><h2>Müzik bilgisi</h2><p class="mut">Her biri birkaç dakikalık dersler. Yazılanları dinleyebilirsin; sonunda küçük sorular var.</p></div>
+      <div id="bilgi" class="grid"></div>
+      <p class="foot">Kaynaklar: Foundations of Aural Skills (T. Chenette), An Introduction to Ear Training (D. Hart), Integrated Aural Skills (M. Wilson), Open Music Theory, Piano Basics (M. Clark, Baylor), ABRSM Piano 2025–26. Metinler ve sorular bu uygulama için yeniden yazıldı. Uygulama bu kurumların ürünü değildir.</p>
+    </section>
+    <p class="foot"><span id="ver"></span></p>
   </main>
 
   <!-- ŞARKI -->
   <main id="song" class="page" hidden>
-    <header class="hd"><button class="pill back" type="button" data-back>‹ Şarkılar</button><h1 id="sTitle"></h1></header>
+    <header class="hd"><button class="pill back" type="button" data-back>‹ Geri</button><h1 id="sTitle"></h1></header>
     <div class="row between wrap">
       <div class="seg" id="segLevel" role="group" aria-label="Seviye"><button data-v="easy">Kolay</button><button data-v="medium">Orta</button><button data-v="original">Orijinal</button></div>
       <p id="sInfo" class="mut"></p>
@@ -68,7 +94,7 @@
       <button class="pill ic" type="button" data-open="settings" aria-label="Ayarlar">⚙</button>
     </header>
     <div class="prog"><i id="lProg"></i></div>
-    <div id="stageBox"><canvas id="stage" role="img" aria-label="Nota"></canvas><div id="count" hidden></div></div>
+    <div id="stageBox"><canvas id="stage" role="img" aria-label="Nota"></canvas><div id="cover" hidden></div><div id="count" hidden></div></div>
     <div class="say">
       <div id="now" aria-live="off"></div>
       <div id="heard" role="status"></div>
@@ -110,23 +136,26 @@
   <div id="toast" role="status"></div>
 
   <script src="lib/jszip.min.js"></script>
-  <script src="js/model.js?v=30"></script>
-  <script src="js/songs.js?v=30"></script>
-  <script src="js/repertoire.js?v=30"></script>
-  <script src="js/beste.js?v=30"></script>
-  <script src="js/pedal.js?v=30"></script>
-  <script src="js/simplify.js?v=30"></script>
-  <script src="js/fingering.js?v=30"></script>
-  <script src="js/hands.js?v=30"></script>
-  <script src="js/analysis.js?v=30"></script>
-  <script src="js/audio.js?v=30"></script>
-  <script src="js/ear.js?v=30"></script>
-  <script src="js/follow.js?v=30"></script>
-  <script src="js/mic.js?v=30"></script>
-  <script src="js/lesson.js?v=30"></script>
-  <script src="js/stage.js?v=30"></script>
-  <script src="js/keys.js?v=30"></script>
-  <script src="js/calib.js?v=30"></script>
-  <script src="js/app.js?v=30"></script>
+  <script src="js/model.js?v=31"></script>
+  <script src="js/songs.js?v=31"></script>
+  <script src="js/repertoire.js?v=31"></script>
+  <script src="js/beste.js?v=31"></script>
+  <script src="js/pedal.js?v=31"></script>
+  <script src="js/simplify.js?v=31"></script>
+  <script src="js/fingering.js?v=31"></script>
+  <script src="js/hands.js?v=31"></script>
+  <script src="js/analysis.js?v=31"></script>
+  <script src="js/audio.js?v=31"></script>
+  <script src="js/ear.js?v=31"></script>
+  <script src="js/follow.js?v=31"></script>
+  <script src="js/mic.js?v=31"></script>
+  <script src="js/lesson.js?v=31"></script>
+  <script src="js/stage.js?v=31"></script>
+  <script src="js/teknik.js?v=31"></script>
+  <script src="js/bilgi.js?v=31"></script>
+  <script src="js/kulak.js?v=31"></script>
+  <script src="js/keys.js?v=31"></script>
+  <script src="js/calib.js?v=31"></script>
+  <script src="js/app.js?v=31"></script>
 </body>
 </html>

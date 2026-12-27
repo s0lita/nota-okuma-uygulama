@@ -19,6 +19,9 @@ Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalı
 - **Üç seviye:** Kolay, Orta, Orijinal.
 - **Dinleme:** mikrofon ("Klavyemi tanıt" ile kendi piyanona göre ayarlanır), USB MIDI kablosu ya da ekrandaki tuşlar.
 - **Kendi şarkıların:** MIDI (`.mid`) ve MusicXML (`.mxl`, `.musicxml`). Dosyalar sadece cihazda saklanır.
+- **Müzik kulağı:** 11 oyun (ana ses, basamaklar, akorlar, aralıklar, ritim, farkı bulma, duyduğunu çalma…), üç dört seviye.
+- **Teknik:** gam, arpej, akor ve eşlik alıştırmaları; her seferinde yeni parça yazan "İlk bakışta çal".
+- **Bilgi ve yol haritası:** 15 kısa ders, günün karışık çalışması, dört basamak.
 
 Yerelde açmak için:
 
@@ -38,6 +41,7 @@ python3 -m http.server 8000
 | `js/mic.js`, `js/calib.js` | Mikrofon, "Klavyemi tanıt" |
 | `js/lesson.js` | Ders motoru: bekleme, tempo, yıldız, adımlar |
 | `js/stage.js`, `js/keys.js` | Akan nota, klavye |
+| `js/teknik.js`, `js/kulak.js`, `js/bilgi.js` | Teknik ve deşifre, kulak oyunları, müzik bilgisi dersleri |
 | `js/audio.js` | Piyano sesi, çalıcı |
 | `js/app.js` | Ekranlar ve akış |
 
@@ -46,3 +50,10 @@ python3 -m http.server 8000
 - Piyano sesleri: [tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments) (npm `tonejs-instrument-piano-mp3`, MIT), kısaltılmış örnekler.
 - Nota yazı tipi: Bravura'nın (Steinberg, SIL OFL 1.1) küçültülmüş ve adı değiştirilmiş hali, `font/LICENSE-OFL.txt`.
 - JSZip 3.10.1 (MIT), `lib/`.
+- Kulak, teknik ve bilgi bölümlerinin sırası, yöntemi ve parmak numaraları şu kaynaklara dayanır; metinler ve sorular bu uygulama için yeniden yazıldı:
+  - [Foundations of Aural Skills](https://uen.pressbooks.pub/auralskills/) (T. Chenette, CC BY-SA 4.0)
+  - [An Introduction to Ear Training](https://openbooks.macewan.ca/introtoeartraining/) (D. Hart, MacEwan, CC BY-NC 4.0)
+  - [Integrated Aural Skills](https://intmus.github.io/) (M. Wilson, CC BY-NC-SA)
+  - [Open Music Theory](https://viva.pressbooks.pub/openmusictheory/) (CC BY-SA 4.0)
+  - [Piano Basics](https://openbooks.library.baylor.edu/pianobasics/) (M. Clark, Baylor, CC BY-NC-SA 4.0)
+  - [ABRSM](https://www.abrsm.org/) Piano 2025–26 sınav programı (yalnız konu sırası; ABRSM ile bağlantısı yoktur)
