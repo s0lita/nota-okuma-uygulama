@@ -158,6 +158,31 @@
     return { perMeasure, sections: split, handInfo, overall, avg };
   };
 
+  /* Zorluk ölçüsü (0-10). Elimdeki 700'den fazla piyano eserinden 68 tanesinin bilinen sınav basamağına bakılarak ayarlandı:
+     3 ≈ ilk sonatinler, 5 ≈ Für Elise, 8 ≈ son sınıf eserleri. Hiç görmediği eserde ortalama yanılması 0,7 basamak (docs/analiz.md). */
+  const GW = {hiz: 1.03, ort: 0.51, akor: 1.15, acik: 0.2, siyah: 1.48, tutma: 3.82, kayma: 0.17, cesit: 0.42, boy: 0.72, ses: 0.87}, G0 = -4.56;
+  NO.gradeFeat = function (score, notes) {
+    const sec = 60 / (score.tempo || 100), at = (a, p) => { if (!a.length) return 0; const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+    const G = {}, chord = [], span = [], M = score.measures; let held = 0, shift = 0;
+    for (const h of ['R', 'L']) {
+      const g = G[h] = []; let c = null;
+      for (const n of notes) if (n.hand === h) { const p = g[g.length - 1]; if (p && Math.abs(p.t - n.start) < 0.01) p.n.push(n); else g.push({ t: n.start, n: [n] }); }
+      g.forEach((x, i) => {
+        const ms = x.n.map((n) => n.midi), lo = Math.min(...ms), hi = Math.max(...ms); chord.push(ms.length); if (ms.length > 1) span.push(hi - lo);
+        if (i && g[i - 1].n.some((n) => n.start + n.dur > x.t + 0.05)) held++; // bir ses tutulurken öteki yürüyor
+        if (c == null || hi > c + 9 || lo < c - 2) { if (c != null) shift++; c = lo; }
+      });
+    }
+    const per = M.map((m) => Math.max(...['R', 'L'].map((h) => G[h].filter((x) => x.t >= m.start - 1e-6 && x.t < m.start + m.length - 1e-6).length / (m.length * sec)))), midi = notes.map((n) => n.midi);
+    return {
+      hiz: Math.log2(1 + at(per, 0.85)), ort: Math.log2(1 + at(per, 0.5)), akor: chord.reduce((a, b) => a + b, 0) / Math.max(1, chord.length) - 1, acik: at(span, 0.9) / 12,
+      siyah: notes.filter((n) => NO.isBlack(n.midi)).length / Math.max(1, notes.length), tutma: held / Math.max(1, chord.length), kayma: shift / Math.max(1, M.length),
+      cesit: Math.log2(new Set(notes.map((n) => n.dur.toFixed(2))).size || 1), boy: Math.log2(1 + (score.endBeat * sec) / 15), ses: (at(midi, 0.98) - at(midi, 0.02)) / 24,
+    };
+  };
+  NO.grade = function (score, notes) { const f = NO.gradeFeat(score, notes); let g = G0; for (const k in GW) g += GW[k] * f[k]; return Math.round(Math.max(0.5, Math.min(10, g)) * 2) / 2; };
+  NO.gradeName = (g) => (g < 1.5 ? 'Çok kolay' : g < 2.5 ? 'Kolay' : g < 3.5 ? 'Kolay–Orta' : g < 5.5 ? 'Orta' : 'Zor');
+
   /* Adım adım çalışma planı: önce sağ el, sonra sol el, sonra iki el */
   NO.buildPlan = function (score, analysis, level) {
     const steps = [];

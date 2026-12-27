@@ -123,12 +123,15 @@
   ];
 
   /* ---------- ilk bakışta çalma (deşifre): her seferinde yeni parça ---------- */
+  /* Aralıklar ve ritimler 153 kolay-orta gerçek eserden sayıldı (docs/analiz.md): sağ elde sonraki nota %55 yan yana, %18 üçlü,
+     %9 aynı nota; büyük bir atlamadan sonra ezgi üçte iki geri döner. rh listelerinde sık görülen ritim daha çok yazılı. */
+  const ADIM = [9, 55, 18, 8, 4]; // 0, 1, 2, 3, 4 basamak uzaklık
   NO.SIGHT = [
     { t: 'Adım adım', d: 'Sağ el, Do’dan Sol’a. Yalnız yan yana notalar.', bars: 4, keys: [['C']], beats: [4], hands: 'R', leap: 1, rh: { 4: ['1 1 1 1', '1 1 2', '2 1 1', '2 2'] }, tempo: 56 },
     { t: 'Başlangıç', d: 'Önce sağ, sonra sol el. Do majör, Re minör; sekizlikler var.', bars: 4, keys: [['C'], ['D', 1]], beats: [4], hands: 'RL', leap: 2, rh: { 4: ['1 1 1 1', '1 1 2', '2 1 1', '1 .5 .5 1 1', '.5 .5 1 2', '2 2'] }, tempo: 60 },
     { t: '1. basamak', d: 'Sol ve Fa majör, La minör, 3/4’lük ölçü, sus.', bars: 4, keys: [['C'], ['G'], ['F'], ['A', 1], ['D', 1]], beats: [4, 3], hands: 'RL', leap: 3, rh: { 4: ['1 1 1 1', '3 1', '1 .5 .5 2', '2 1 r1', '.5 .5 1 1 1', '1 1 r1 1'], 3: ['1 1 1', '2 1', '1 .5 .5 1', '.5 .5 1 1', '1 1 r1'] }, tempo: 63 },
-    { t: '2. basamak', d: 'İki el birlikte. Re majör, Mi ve Sol minör, noktalı dörtlük.', bars: 4, keys: [['G'], ['F'], ['D'], ['A', 1], ['E', 1], ['G', 1]], beats: [4, 3], hands: 'both', leap: 3, rh: { 4: ['1 1 1 1', '1.5 .5 2', '1 .5 .5 1 1', '2 1.5 .5', '3 1'], 3: ['1 1 1', '1.5 .5 1', '2 1', '1 .5 .5 1'] }, tempo: 60 },
-    { t: '3. basamak', d: 'Sekiz ölçü, iki el; La, Si bemol, Mi bemol majör, Si minör.', bars: 8, keys: [['A'], ['Bb'], ['Eb'], ['B', 1], ['D'], ['G', 1]], beats: [4, 3], hands: 'both', leap: 4, rh: { 4: ['1 1 1 1', '1.5 .5 1 1', '.5 .5 .5 .5 2', '1 .5 .5 1 1', '2 1.5 .5'], 3: ['1 1 1', '1.5 .5 1', '.5 .5 .5 .5 1', '2 1'] }, tempo: 66 },
+    { t: '2. basamak', d: 'İki el birlikte. Re majör, Mi ve Sol minör, noktalı dörtlük.', bars: 4, keys: [['G'], ['F'], ['D'], ['A', 1], ['E', 1], ['G', 1]], beats: [4, 3], hands: 'both', leap: 3, rh: { 4: ['1 1 1 1', '1 1 1 1', '2 2', '1 1 2', '1 .5 .5 1 .5 .5', '1.5 .5 2', '.5 .5 1 1 1', '3 1'], 3: ['1 1 1', '1 1 1', '2 1', '2 1', '1 .5 .5 1', '1.5 .5 1', '1 2'] }, tempo: 60 },
+    { t: '3. basamak', d: 'Sekiz ölçü, iki el; La, Si bemol, Mi bemol majör, Si minör.', bars: 8, keys: [['A'], ['Bb'], ['Eb'], ['B', 1], ['D'], ['G', 1]], beats: [4, 3], hands: 'both', leap: 4, rh: { 4: ['.5 .5 .5 .5 .5 .5 .5 .5', '.5 .5 .5 .5 1 1', '1 1 1 1', '2 2', '1 .5 .5 1 .5 .5', '1.5 .5 1 1', '2 .5 .5 1', '1 1 2'], 3: ['1 1 1', '.5 .5 .5 .5 .5 .5', '1 .5 .5 .5 .5', '2 1', '1 .5 .5 1', '1.5 .5 1'] }, tempo: 66 },
   ];
   NO.sightSong = function (lv, rnd) {
     const D = NO.SIGHT[lv], R0 = rnd || Math.random, pick = (a) => a[Math.floor(R0() * a.length) % a.length];
@@ -136,7 +139,8 @@
     // ölçülerin akoru: I ile başlar, V–I ile biter. Kuvvetli vuruşta akorun sesi durur
     const plan = [...Array(n).keys()].map((i) => (i === 0 || i === n - 1 ? 'I' : i === n - 2 ? 'V' : i === n / 2 - 1 && n > 4 ? 'V' : pick(['I', 'IV', 'I'])));
     const CH = { I: [0, 2, 4], IV: [0, 3], V: [1, 4] };
-    let p = D.leap === 1 ? 0 : pick([0, 2, 4]); const R = [], L = []; let seen = 0;
+    let p = D.leap === 1 ? 0 : pick([0, 2, 4]), was = 0; const R = [], L = []; let seen = 0;
+    const draw = (c) => { const w = c.map((d) => { const x = d - p; let k = ADIM[Math.abs(x)]; if (Math.abs(was) >= 2 && x) k *= x * was < 0 ? 2 : 1; return k; }); let z = R0() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < c.length; i++) { z -= w[i]; if (z < 0) return c[i]; } return c[c.length - 1]; };
     const fR = (d) => d + 1, fL = (d) => 5 - d;
     for (let i = 0; i < n; i++) {
       const left = D.hands === 'RL' && i >= n / 2, last = i === n - 1, turn = D.hands === 'RL' && i === n / 2, out = [];
@@ -146,9 +150,9 @@
         if (x[0] === 'r') { out.push('r:' + x.slice(1)); t += +x.slice(1); return; }
         const strong = t === 0 || (beats === 4 && t === 2);
         if (seen++) {
-          let c = [0, 1, 2, 3, 4].filter((d) => Math.abs(d - p) <= (R0() < 0.72 ? 1 : D.leap) && (d !== p || R0() < 0.25));
+          let c = [0, 1, 2, 3, 4].filter((d) => Math.abs(d - p) <= D.leap && (d !== p || D.leap > 1 || R0() < 0.3));
           if (strong) { const h = c.filter((d) => CH[plan[i]].includes(d)); if (h.length) c = h; else if (D.hands === 'both') c = CH[plan[i]].slice().sort((a, b) => Math.abs(a - p) - Math.abs(b - p)).slice(0, 1); }
-          p = last ? 0 : c.length ? pick(c) : p;
+          const q = last ? 0 : c.length ? draw(c) : p; was = q - p; p = q;
         } else if (turn) p = pick([0, 2, 4]);
         if (last) p = 0;
         out.push(deg(k, min, left ? oL : oR, p) + ':' + +x + ':' + (left ? fL(p) : fR(p))); t += +x;

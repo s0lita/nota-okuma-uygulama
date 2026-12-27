@@ -11,6 +11,8 @@
     23: [1, 2, 4], 24: [3, 4, 6], 25: [5, 7, 9],
     34: [1, 2, 4], 35: [3, 4, 7], 45: [1, 2, 4],
   };
+  /* Ağırlıklar, 80 kadar eserde yayıncının yazdığı 8 binden fazla parmak numarasıyla karşılaştırılarak ayarlandı (docs/analiz.md) */
+  const K = { bt1: 1.65, btn: 1.13, bt5: 0.75, f4: 0.18, f5: 0.15, f3: 0.02, cmn: 0.33, cmx: 1.21, cfar: 3.23, cwide: 0.77, m0: 0.28, m1: 0.53, mrest: 0.18, mslow: 1.18, same: 2.6, slidec: 0.66, slide: 3.88, slideb: 0.86, smn: 0.25, smx: 0.35, sfar: 2.77, x0: 1.3, x1: 0.27, x2: 0.71, x4: 0.64, xf2: 0.16, xb: 1.98, xd: 0.41, xx: 7, xfar: 3.62, r0: 1.5, r1: 0.27, r2: 0.57, rcap: 2.5, held: 5.04, w45: -0.04 };
   const W = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6];
   const wpos = (m) => Math.floor(m / 12) * 7 + W[m % 12]; // beyaz tuş cinsinden yer
 
@@ -25,16 +27,16 @@
       let c = 0;
       for (let i = 0; i < n; i++) {
         const black = ms[i].black;
-        if (black) c += f[i] === 1 ? (n > 1 ? 0.5 : 1.6) : f[i] === 5 ? 0.4 : 0;
-        if (f[i] === 4) c += 0.12;
-        if (n === 1 && f[i] === 5) c += 0.08;
+        if (black) c += f[i] === 1 ? (n > 1 ? K.btn : K.bt1) : f[i] === 5 ? K.bt5 : 0;
+        if (f[i] === 4) c += K.f4; if (n === 1 && f[i] === 3) c += K.f3;
+        if (n === 1 && f[i] === 5) c += K.f5;
         for (let j = i + 1; j < n; j++) {
           const [mn, mx, mc] = SPAN[f[i] * 10 + f[j]], x = ms[j].p - ms[i].p, near = j === i + 1 ? 1 : 0.5;
-          c += near * (x < mn ? (mn - x) * 0.7 : x <= mx ? 0 : x <= mc ? (x - mx) * 0.8 : (mc - mx) * 0.8 + (x - mc) * 4);
+          c += near * (x < mn ? (mn - x) * K.cmn : x <= mx ? 0 : x <= mc ? (x - mx) * K.cmx : (mc - mx) * K.cmx + (x - mc) * K.cfar);
         }
       }
       // iki ucu geniş akor 1 ile 5 arasında tutulur
-      if (n > 1 && ms[n - 1].p - ms[0].p >= 7) c += (f[0] - 1 + 5 - f[n - 1]) * 0.8;
+      if (n > 1 && ms[n - 1].p - ms[0].p >= 7) c += (f[0] - 1 + 5 - f[n - 1]) * K.cwide;
       const pos = f.reduce((s, x, i) => s + ms[i].w - (x - 1), 0) / n; // başparmağın durduğu yer
       return { f, c, pos };
     });
@@ -42,21 +44,22 @@
 
   /* A'dan B'ye geçiş. ioi: iki basış arası süre (vuruş), rest: arada boşluk (vuruş) */
   function move(a, A, b, B, ioi, rest) {
-    const d = Math.abs(B.pos - A.pos), slow = rest >= 0.5 ? 0.45 : ioi >= 2 ? 0.7 : 1;
-    let c = d < 0.3 ? 0 : (0.45 + 0.5 * Math.min(d, 7)) * slow;
+    const d = Math.abs(B.pos - A.pos), slow = rest >= 0.5 ? K.mrest : ioi >= 2 ? K.mslow : 1;
+    let c = d < 0.3 ? 0 : (K.m0 + K.m1 * Math.min(d, 7)) * slow;
     let worst = 0;
     for (let i = 0; i < a.length; i++) for (let j = 0; j < b.length; j++) {
       const f = A.f[i], g = B.f[j], x = b[j].p - a[i].p, X = Math.abs(x);
       let k = 0;
-      if (x === 0) k = f === g ? 0 : 2.6;
-      else if (f === g) k = a.length + b.length > 2 ? 0.6 : 3.4 * (X <= 2 ? 0.8 : 1) + (b[j].black && !a[i].black ? 1 : 0); // aynı parmak başka tuşa kayar
+      if (a[i].e > b[j].t + 0.06 && x !== 0 && f === g) k = K.held; // basılı tutulan parmak başka tuşa gidemez
+      else if (x === 0) k = f === g ? 0 : K.same;
+      else if (f === g) k = a.length + b.length > 2 ? K.slidec : K.slide * (X <= 2 ? 0.8 : 1) + (b[j].black && !a[i].black ? K.slideb : 0); // aynı parmak başka tuşa kayar
       else if ((g - f) * x > 0) {
         const lo = Math.min(f, g), hi = Math.max(f, g), [mn, mx, mc] = SPAN[lo * 10 + hi];
-        k = X < mn ? Math.min((mn - X) * 0.35, d >= 3 ? 0.4 : 9) : X <= mx ? 0 : X <= mc ? (X - mx) * 0.35 : 1.4; // daha uzağı zaten el taşımadır
+        k = X < mn ? Math.min((mn - X) * K.smn, d >= 3 ? 0.4 : 9) : X <= mx ? 0 : X <= mc ? (X - mx) * K.smx : K.sfar; if (lo >= 3 && hi === 5) k += K.w45; // daha uzağı zaten el taşımadır
       } else if (a.length === 1 && b.length === 1 && X <= 5 && ((f === 1 && g <= 4 && x < 0) || (g === 1 && f <= 4 && x > 0))) {
-        k = 2.1 + (X <= 2 ? 0.25 * X : 0.7 * X) + (Math.max(f, g) === 4 ? 0.3 : Math.max(f, g) === 2 ? 0.5 : 0) + ((f === 1 ? a[i] : b[j]).black ? 2 : 0) - Math.min(d, 7) * 0.5 * slow; // başparmak geçişi: el akarak yer değiştirir
-      } else k = X > 7 ? 2.5 : 7; // parmaklar çapraz: olmaz
-      worst = Math.max(worst, k * (rest >= 0.5 && k < 7 ? 0.5 : 1) * (f === g && x && ioi >= 1.5 ? 0.6 : 1));
+        k = K.x0 + (X <= 2 ? K.x1 * X : K.x2 * X) + (Math.max(f, g) === 4 ? K.x4 : Math.max(f, g) === 2 ? K.xf2 : 0) + ((f === 1 ? a[i] : b[j]).black ? K.xb : 0) - Math.min(d, 7) * K.xd * slow; // başparmak geçişi: el akarak yer değiştirir
+      } else k = X > 7 ? K.xfar : K.xx; // parmaklar çapraz: olmaz
+      worst = Math.max(worst, k * (rest >= 0.5 && k < K.xx ? 0.5 : 1) * (f === g && x && ioi >= 1.5 ? 0.6 : 1));
     }
     return c + worst;
   }
@@ -66,11 +69,12 @@
     let c = 0;
     for (let i = 0; i < z.length; i++) for (let j = 0; j < b.length; j++) {
       const x = b[j].p - z[i].p, f = Z.f[i], g = B.f[j];
-      if (!x) c += f === g ? 0 : 1.5;
-      else if (f === g) c += Math.abs(x) <= 4 ? 0.3 : 0;
-      else if ((g - f) * x < 0 && f !== 1 && g !== 1) c += 0.6;
+      if (z[i].e > b[j].t + 0.06 && x && f === g) c += K.held;
+      else if (!x) c += f === g ? 0 : K.r0;
+      else if (f === g) c += Math.abs(x) <= 4 ? K.r1 : 0;
+      else if ((g - f) * x < 0 && f !== 1 && g !== 1) c += K.r2;
     }
-    return Math.min(c, 2.5);
+    return Math.min(c, K.rcap + (c >= K.held ? K.held : 0));
   }
 
   function hand(notes, h) {
@@ -83,7 +87,7 @@
     for (const g of gs) {
       const uniq = [...new Set(g.notes.map((n) => n.midi))].sort((a, b) => (h === 'R' ? a - b : b - a));
       const use = uniq.length > 5 ? uniq.slice(0, 4).concat(uniq[uniq.length - 1]) : uniq; // 5'ten fazla nota tek elle basılmaz
-      g.ms = use.map((m) => ({ m, p: h === 'R' ? m : -m, w: h === 'R' ? wpos(m) : -wpos(m), black: NO.isBlack(m) }));
+      g.ms = use.map((m) => ({ m, p: h === 'R' ? m : -m, w: h === 'R' ? wpos(m) : -wpos(m), black: NO.isBlack(m), t: g.start, e: Math.max(...g.notes.filter((n) => n.midi === m).map((n) => n.start + n.dur)) }));
       g.op = options(g.ms);
       // dosyada (ya da şarkıda) yazılı parmak varsa ona uy
       const fix = new Map(g.notes.filter((n) => n.fix).map((n) => [n.midi, n.fix]));

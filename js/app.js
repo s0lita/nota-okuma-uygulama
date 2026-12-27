@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '35';
+  const VERSION = '36';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -224,7 +224,8 @@
   const starsOf = (key, lv) => (prog()[key] || {})[lv] || {};
   const starTxt = (n) => '<span class="stars" aria-label="' + (n || 0) + ' yıldız">' + '<i>★</i>'.repeat(n || 0) + '★'.repeat(3 - (n || 0)) + '</span>';
   const clean = (t) => { const x = String(t || '').replace(/\.(mid|midi|kar|mxl|xml|musicxml)$/i, '').replace(/_+/g, ' ').replace(/\s+\d{8,}$/, '').replace(/\s+/g, ' ').trim(); return x ? x[0].toUpperCase() + x.slice(1) : 'Şarkım'; };
-  const lib = () => store.get('kn-lib', []).filter((x) => x && x.data).sort((a, b) => (a.score || 0) - (b.score || 0));
+  const libSort = (x) => (x.gr ? x.gr.original + x.gr.easy * 0.3 : x.score || 0);
+  const lib = () => store.get('kn-lib', []).filter((x) => x && x.data).sort((a, b) => libSort(a) - libSort(b));
   const unB64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
   const toB64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
   const keyOf = (sc) => sc.title + '|' + sc.notes.length;
@@ -249,9 +250,61 @@
   }
 
   const wrap = (s) => ({ s, key: keyOf(s.make()) });
-  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), pedal = NO.PEDAL.map(wrap), beste = wrap(NO.BESTE), tek = NO.TEKNIK.map(wrap), starters = warm.concat(rhythm, pedal, songs, [beste], tek);
+  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), pedal = NO.PEDAL.map(wrap), beste = wrap(NO.BESTE), eser = NO.ESERLER.map(wrap), tek = NO.TEKNIK.map(wrap), starters = warm.concat(rhythm, pedal, songs, eser, [beste], tek);
   const starter = ({ s, key }, title, desc) => card(title || s.title, desc || s.desc, key, () => openScore(s.make(), { type: 'starter', id: s.id }), null, s.id);
   const okItem = (x) => doneShare(x.key) >= 0.6; // adımların çoğu bitti
+
+  /* ---------- zorluk: hangi şarkı bana göre? ---------- */
+  const NUM = (g) => String(g).replace('.', ','), gm = new Map();
+  const gradeAt = (sc, lv) => { const ns = NO.simplify(sc, lv); return NO.grade(sc, ns); };
+  function gradeOf(x, lv) { // x: şarkı kaydı
+    if (lv === 'original' && x.s.grade) return x.s.grade;
+    const k = x.key + '|' + lv; if (!gm.has(k)) gm.set(k, gradeAt(x.s.make(), lv)); return gm.get(k);
+  }
+  /* bitirdiğin en zor şarkı (adımlarının çoğu yıldızlı) */
+  function myLevel() {
+    const P = prog(); let best = { g: 0, t: '' };
+    const look = (key, t, gr) => { const p = P[key]; if (!p || !p._n) return; for (const lv of ['easy', 'medium', 'original']) if (p[lv] && p._n[lv] && Object.values(p[lv]).filter((v) => v > 0).length / p._n[lv] >= 0.6) { const g = gr(lv); if (g > best.g) best = { g, t }; } };
+    for (const x of songs.concat(eser, [beste])) look(x.key, x.s.title, (lv) => gradeOf(x, lv));
+    for (const it of lib()) if (it.gr) look(clean(it.title) + '|' + it.notes, clean(it.title), (lv) => it.gr[lv] || 0);
+    return best;
+  }
+  /* sıradaki şarkılar: bitmemiş olanlardan zorluğu sana en yakın olanlar */
+  function nextSongs(n, not) {
+    const me = Math.max(0.5, myLevel().g), l = songs.concat(eser).filter((x) => !okItem(x) && x.key !== not).map((x) => ({ x, g: gradeOf(x, 'original') })).sort((a, b) => a.g - b.g);
+    const up = l.filter((q) => q.g >= me && q.g <= me + 1.5); return (up.length ? up : l.filter((q) => q.g < me).reverse().concat(l.filter((q) => q.g > me + 1.5))).slice(0, n);
+  }
+  const eserSub = (x) => x.s.who + ' · zorluk ' + NUM(x.s.grade) + '. ' + x.s.desc;
+  const openEser = (x) => openScore(x.s.make(), { type: 'starter', id: x.s.id }, (prog()[x.key] || {})._lv || (gradeOf(x, 'original') <= Math.max(1, myLevel().g) + 1.5 ? 'original' : 'easy'));
+  const eserCard = (x, t) => card(t || x.s.title, eserSub(x), x.key, () => openEser(x), null, x.s.id);
+  const anyCard = (x) => (x.s.who ? eserCard(x) : starter(x, null, 'Zorluk ' + NUM(gradeOf(x, 'original')) + '. ' + x.s.desc));
+  function eserUI() {
+    const me = myLevel(), nx = nextSongs(3);
+    $('sana').textContent = me.g ? `Şimdiye kadar bitirdiğin en zor şarkı: ${me.t} (${NUM(me.g)}/10). Bunlar bir adım ötesi.` : 'Bir şarkının adımlarını bitirdikçe burası sana göre değişir.';
+    $('onerilen').replaceChildren(...nx.map((q) => anyCard(q.x)));
+    const box = $('eser'), was = new Map([...box.children].map((d) => [d.dataset.lv, d.open])), fit = nx.find((q) => q.x.s.who) || { x: eser[0] }, KAT = [['Zorluk 1–2', 0, 2], ['Zorluk 2,5', 2.5, 2.5], ['Zorluk 3', 3, 3], ['Zorluk 3,5–4', 3.5, 4], ['Zorluk 4,5–5', 4.5, 5], ['Zorluk 5,5–7', 5.5, 10]];
+    box.replaceChildren(...KAT.map(([lv, a, z]) => [lv, eser.filter((x) => x.s.grade >= a && x.s.grade <= z)]).filter((a) => a[1].length).map(([lv, l]) => {
+      const d = document.createElement('details'), m = document.createElement('summary'), b = document.createElement('div'); d.dataset.lv = lv;
+      m.innerHTML = `${lv}<span>${l.filter(okItem).length}/${l.length}</span>`; b.className = 'grid'; b.append(...l.map((x) => eserCard(x)));
+      d.open = was.has(lv) ? was.get(lv) : l.includes(fit.x); d.append(m, b); return d;
+    }));
+  }
+  /* eskiden eklenmiş şarkıların zorluğu bir kez hesaplanıp saklanır */
+  let grading = false;
+  async function gradeLib() {
+    if (grading) return; grading = true; let n = 0;
+    try {
+      for (const it of lib()) {
+        if (it.gr) continue;
+        let gr = null; try { const sc = await parse(new File([unB64(it.data)], it.name)); gr = libGrade(sc); } catch (e) { continue; }
+        const all = store.get('kn-lib', []), q = all.find((x) => x.id === it.id); if (!q) continue;
+        q.gr = gr; if (!store.set('kn-lib', all)) break; n++;
+        await new Promise((ok) => setTimeout(ok, 60));
+      }
+    } finally { grading = false; }
+    if (n && cur === 'home') home();
+  }
+  const libGrade = (sc) => ({ easy: gradeAt(sc, 'easy'), medium: gradeAt(sc, 'medium'), original: gradeAt(sc, 'original') });
   function home() {
     tabUI(); mixUI(); roadUI();
     $('kulak').replaceChildren(...ku.cards());
@@ -274,8 +327,9 @@
       g.append(...songs.filter((x) => x.s.level === lv).map((x) => starter(x, ++no + '. ' + x.s.title)));
       return [h, g];
     }));
-    const mine = lib();
-    $('mine').replaceChildren(...mine.map((it) => card(clean(it.title), 'Orijinali: ' + (it.overall || '?') + ' · ' + (it.measures || '?') + ' ölçü', clean(it.title) + '|' + it.notes, () => openLib(it), () => { store.set('kn-lib', store.get('kn-lib', []).filter((x) => x.id !== it.id)); home(); })));
+    eserUI();
+    const mine = lib(); if (mine.some((x) => !x.gr)) gradeLib();
+    $('mine').replaceChildren(...mine.map((it) => card(clean(it.title), (it.gr ? 'Zorluk ' + NUM(it.gr.original) + ' (kolay sürümü ' + NUM(it.gr.easy) + ')' : 'Orijinali: ' + (it.overall || '?')) + ' · ' + (it.measures || '?') + ' ölçü', clean(it.title) + '|' + it.notes, () => openLib(it), () => { store.set('kn-lib', store.get('kn-lib', []).filter((x) => x.id !== it.id)); home(); })));
     $('home').classList.toggle('own', mine.length > 0); // kendi şarkıları varsa en üstte dursun
     if (!mine.length) $('mine').innerHTML = '<p class="mut">Henüz şarkı eklemedin.</p>';
     const r = store.get('kn2-last', null), box = $('resume');
@@ -326,12 +380,12 @@
     return m;
   }
   function mark(kind) { const m = mixGet(); if (m.ok[kind]) return; m.ok[kind] = 1; store.set('kn2-mix', m); if (mixRows(m).every((r) => m.ok[r.k])) toast('Günün çalışması bitti, eline sağlık!'); }
-  const allSongs = () => songs.concat([beste]);
+  const allSongs = () => songs.concat(eser, [beste]);
   function songNow() {
     const r = store.get('kn2-song', null) || store.get('kn2-last', null), l = r && r.src && r.src.type === 'lib' ? lib().find((x) => x.id === r.src.id) : null;
     if (l) return { t: clean(l.title), go: () => openLib(l) };
-    const x = (r && r.src && allSongs().find((q) => q.s.id === r.src.id && doneShare(q.key) < 1)) || songs.find((q) => doneShare(q.key) < 1) || songs[0];
-    return { t: x.s.title, go: () => openScore(x.s.make(), { type: 'starter', id: x.s.id }) };
+    const x = (r && r.src && allSongs().find((q) => q.s.id === r.src.id && doneShare(q.key) < 1)) || (nextSongs(1)[0] || {}).x || songs[0];
+    return { t: x.s.title, go: () => (x.s.who ? openEser(x) : openScore(x.s.make(), { type: 'starter', id: x.s.id })) };
   }
   function mixRows(m) {
     const x = warm.concat(tek).find((q) => q.s.id === m.tek) || tek[0], b = NO.BILGI.find((q) => q.id === m.bilgi) || NO.BILGI[0], so = songNow(), sl = sightLv(), read = m.n % 2 === 0;
@@ -359,7 +413,7 @@
   function roadUI() {
     let at = -1;
     $('yol').replaceChildren(...YOL.map((y, g) => {
-      const T = (g ? [] : warm).concat(tek.filter((x) => x.s.g === g)), sg = songs.filter((x) => y.songs[0].includes(x.s.level) && okItem(x)).length;
+      const T = (g ? [] : warm).concat(tek.filter((x) => x.s.g === g)), sg = songs.concat(eser).filter((x) => y.songs[0].includes(x.s.level) && okItem(x)).length;
       const rows = [['teknik', 'Teknik', T.filter(okItem).length, T.length], ['kulak', 'Kulak', y.kulak.filter(([id, l]) => ku.best(id, l) >= 2).length, y.kulak.length], ['teknik', 'İlk bakışta çal', y.sight.filter((l) => sightOk(l)).length, y.sight.length], ['sarki', 'Şarkı', Math.min(sg, y.songs[1]), y.songs[1]], ['bilgi', 'Bilgi', y.bilgi.filter((b) => bil()[b]).length, y.bilgi.length]];
       const p = rows.reduce((a, r) => a + r[2] / r[3], 0) / rows.length; if (p < 1 && at < 0) at = g;
       const e = document.createElement('section'); if (at === g) e.className = 'at';
@@ -555,7 +609,7 @@
         if (all.some((x) => x.id === id)) { bad.push(sc.title + ': zaten listede.'); continue; }
         const lvl = (l) => { const ns = NO.simplify(sc, l); NO.assignFingers(ns); return NO.analyze(sc, ns, 'solfege'); };
         const o = lvl('original'), z = lvl('easy');
-        all.push({ id, name: f.name, title: sc.title, data: toB64(buf), added: Date.now(), score: o.avg + z.avg * 0.5 + Math.min(2, sc.notes.length / 1000), overall: o.overall, easyOverall: z.overall, notes: sc.notes.length, measures: sc.measures.length });
+        all.push({ id, name: f.name, title: sc.title, data: toB64(buf), added: Date.now(), score: o.avg + z.avg * 0.5 + Math.min(2, sc.notes.length / 1000), overall: o.overall, easyOverall: z.overall, gr: libGrade(sc), notes: sc.notes.length, measures: sc.measures.length });
         if (!store.set('kn-lib', all)) throw new Error('Tabletin bu sayfaya ayırdığı yer doldu. Listeden bir şarkı silip tekrar dene.');
         added++;
       } catch (x) { bad.push(f.name + ': ' + (x.message || 'açılamadı.')); }
@@ -637,12 +691,23 @@
     box.innerHTML = `<h2>Hangi tuşlar?</h2>${keyMap(mk)}<div class="yer">${first.map((f) => `<p><em class="${f[0].hand}">${HAND[f[0].hand]} başlarken: ${f.map((n) => esc(NO.noteName(n, style()) + ' ' + n.octave)).join(' + ')}</em> ${esc(NO.Hands.whereLong(f[0].midi, style()))}${f[0].finger ? ' ' + f[0].finger + '. parmak.' : ''}</p>`).join('')}</div>${dos.length ? `<p class="mut">Bu şarkıdaki ${D}’lar: ${dos.map((m) => m === 60 ? `<b>${D} 4</b> Orta ${D}` : `<b>${D} ${NO.Hands.doNo(m)}</b> ${esc(NO.Hands.whereShort(m, style()))}`).join(' · ')}</p>` : ''}`;
   }
 
+  /* şarkı bitirdiklerinden çok daha zorsa söyle, ara basamak öner */
+  function hardUI() {
+    const box = $('zor'); box.hidden = true; if (base.rhythm || base.fixed) return '';
+    const st = allSongs().find((x) => base.src && x.s.id === base.src.id), ov = level === 'original' && st ? gradeOf(st, level) : NO.grade(base, L.notes), me = myLevel(), dif = ov - Math.max(1, me.g);
+    if (dif <= 1.5 || doneShare(songKey) >= 0.6) return ov;
+    const nx = nextSongs(1, songKey)[0], ez = level === 'easy' ? null : NO.grade(base, NO.simplify(base, 'easy'));
+    box.innerHTML = `<p><b>Bu sana şimdilik zor olabilir.</b> Zorluğu ${NUM(ov)}; ${me.g ? 'bitirdiğin en zor şarkı ' + NUM(me.g) + ' (' + esc(me.t) + ').' : 'henüz bitirdiğin bir şarkı yok.'} Yine de çalabilirsin, ama yavaş yavaş.</p><div class="row wrap">${ez != null && ez < ov ? `<button class="btn line" type="button" data-z="easy">Kolay sürümünü çal (${NUM(ez)})</button>` : ''}${nx ? `<button class="btn line" type="button" data-z="next">Önce şunu çal: ${esc(nx.x.s.title)} (${NUM(nx.g)})</button>` : ''}</div>`;
+    box.hidden = false;
+    box.onclick = (e) => { const b = e.target.closest('[data-z]'); if (!b) return; if (b.dataset.z === 'easy') { setLevel('easy'); songUI(); } else if (nx.x.s.who) openEser(nx.x); else openScore(nx.x.s.make(), { type: 'starter', id: nx.x.s.id }); window.scrollTo(0, 0); };
+    return ov;
+  }
   function songUI() {
-    whereUI();
+    whereUI(); const zor = hardUI();
     $('sTitle').textContent = base.title;
     [...$('segLevel').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === level));
     $('segLevel').hidden = !!(base.rhythm || base.fixed);
-    $('sInfo').textContent = base.rhythm ? 'Tek tuş: Orta Do. Bütün iş zamanında basmak ve yeterince tutmak.' : base.drill ? base.tip.replace(/<[^>]+>/g, '') : base.fixed ? 'Alıştırma: her notayı yazan parmakla çal.' : ((base.levelDesc || {})[level] || NO.LEVELS[level].desc) + ' ' + base.measures.length + ' ölçü.' + (S.pedal !== 'off' && L.ped.length ? ' Pedal işaretli.' : '');
+    $('sInfo').textContent = base.rhythm ? 'Tek tuş: Orta Do. Bütün iş zamanında basmak ve yeterince tutmak.' : base.drill ? base.tip.replace(/<[^>]+>/g, '') : base.fixed ? 'Alıştırma: her notayı yazan parmakla çal.' : ((base.levelDesc || {})[level] || NO.LEVELS[level].desc) + ' ' + base.measures.length + ' ölçü.' + (S.pedal !== 'off' && L.ped.length ? ' Pedal işaretli.' : '') + (zor ? ' Zorluk ' + NUM(zor) + '/10.' : '');
     const done = starsOf(songKey, level), nx = nextStep(), all = plan.steps.every((s) => done[s.id]);
     $('btnGo').textContent = all ? 'Hepsi bitti! Baştan sona tekrar çal' : (Object.keys(done).length ? 'Devam et: ' : 'Başla: ') + stepName(nx);
     $('btnGo').onclick = () => openStep(nx);
