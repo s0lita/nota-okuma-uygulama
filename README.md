@@ -2,6 +2,7 @@
 
 Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalışır, kurulum gerekmez.
 
+- **Kurs:** hiç bilmeyen için 11 ünite, 52 kısa ders; günlük ısınma, bilen için sınavla atlama ([nasıl kuruldu](docs/ogretim.md)).
 - **Akan nota:** gerçek nota yazısı (kiriş, sus, donanım), nota adları, parmak numaraları, "elini kaydır" işaretleri.
 - **Hangi Do:** Do'lar numaralı (Do 4 = Orta Do); ayarlardan her notada gösterilebilir ya da kapatılabilir.
 - **Ritim:** tek tuşla altı ders; zamanında basma ve notayı yeterince tutma ölçülür.
@@ -46,6 +47,7 @@ python3 -m http.server 8000
 | `js/stage.js`, `js/keys.js` | Akan nota, klavye |
 | `js/teknik.js`, `js/kulak.js`, `js/bilgi.js` | Teknik ve deşifre, kulak oyunları, müzik bilgisi dersleri |
 | `js/audio.js` | Piyano sesi, çalıcı |
+| `js/kurs.js`, `js/ders.js` | Kursun içeriği ve ders oynatıcısı |
 | `js/app.js` | Ekranlar ve akış |
 
 ## Kaynaklar
