@@ -36,7 +36,7 @@
       });
     }
     if (def.pedal === 'bar') def.pedals = measures.map((m) => [m.start, m.start + m.length]); // her ölçü başında yenile
-    return NO.finalize({ title: def.title, pedals: def.pedals || null, notes, measures, tempo: def.tempo, fifths: def.fifths || 0, source: 'Başlangıç şarkısı' });
+    return NO.finalize({ title: def.title, pedals: def.pedals || null, notes, measures, tempo: def.tempo, fifths: def.fifths || 0, sade: true, source: 'Başlangıç şarkısı' });
   }
 
   NO.SONGS = [

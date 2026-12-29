@@ -4,6 +4,8 @@ Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalı
 
 - **Kurs:** hiç bilmeyen için 11 ünite, 52 kısa ders; günlük ısınma, bilen için sınavla atlama ([nasıl kuruldu](docs/ogretim.md)).
 - **Akan nota:** gerçek nota yazısı (kiriş, sus, donanım), nota adları, parmak numaraları, "elini kaydır" işaretleri.
+- **Şarkıyı çal:** alıştırmasız, baştan sona çalma yeri. Hız %30–%150, çalarken de değişir; durdur, ölçüye git, tek el ya da iki el seç.
+- **Parmak yerleri:** ekrandaki klavyede iki elin yeri, beş parmağın bekleyeceği tuşlar, basılacak ve basılı tutulacak tuşlar ayrı ayrı görünür.
 - **Hangi Do:** Do'lar numaralı (Do 4 = Orta Do); ayarlardan her notada gösterilebilir ya da kapatılabilir.
 - **Ritim:** tek tuşla altı ders; zamanında basma ve notayı yeterince tutma ölçülür.
 - **Bugünün planı:** uzun şarkıyı günlük parçalara böler, zorlanılan adımı ertesi gün tekrar ettirir.

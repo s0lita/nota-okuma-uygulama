@@ -187,7 +187,7 @@
       this.o = o;
       this.spb = o.spb;
       const t0 = this.audio.now() + 0.12;
-      this.segments = [{ t: t0, beat: o.from }];
+      this.segments = [{ t: t0, beat: o.from, spb: o.spb }]; this.hT = t0;
       this.idx = this.firstIdx(o.from);
       this.tickIdx = this.firstTick(o.from);
       this.playing = true;
@@ -211,11 +211,11 @@
 
     pump() {
       if (!this.playing) return;
-      const o = this.o, a = this.audio, spb = this.spb;
-      const horizonT = a.now() + 0.15;
+      const o = this.o, a = this.audio;
+      const horizonT = Math.max(this.hT, a.now() + 0.15); this.hT = horizonT;
       const limit = o.loop ? o.loop[1] : o.end;
       for (let guard = 0; guard < 4; guard++) {
-        const seg = this.segments[this.segments.length - 1];
+        const seg = this.segments[this.segments.length - 1], spb = seg.spb;
         const horizonBeat = seg.beat + (horizonT - seg.t) / spb;
         const target = Math.min(horizonBeat, limit);
         const ev = o.events;
@@ -234,8 +234,8 @@
         if (horizonBeat < limit) break;
         const tEnd = seg.t + (limit - seg.beat) * spb;
         if (o.loop) {
-          this.segments.push({ t: tEnd, beat: o.loop[0] });
-          if (this.segments.length > 4) this.segments.shift();
+          this.segments.push({ t: tEnd, beat: o.loop[0], spb });
+          if (this.segments.length > 8) this.segments.shift();
           this.idx = this.firstIdx(o.loop[0]);
           this.tickIdx = this.firstTick(o.loop[0]);
           continue;
@@ -248,6 +248,17 @@
       }
     }
 
+    /* çalarken hız değiştir: yer korunur, sıraya konmuş sesler bozulmaz */
+    setSpeed(spb) {
+      if (!this.playing || Math.abs(spb - this.spb) < 1e-9) return;
+      this.pump(); if (!this.playing) return;
+      this.spb = spb;
+      const seg = this.segments[this.segments.length - 1], T = this.hT;
+      if (T <= seg.t) { seg.spb = spb; return; }
+      this.segments.push({ t: T, beat: seg.beat + (T - seg.t) / seg.spb, spb });
+      if (this.segments.length > 8) this.segments.shift();
+    }
+
     currentBeat() {
       if (!this.playing) return null;
       // tabletlerde ses hoparlörden gecikmeli çıkar: imleç duyulan sesle aynı yerde olsun
@@ -256,7 +267,7 @@
       for (const s of this.segments) if (s.t <= now) seg = s;
       if (now < seg.t) return seg.beat;
       const limit = this.o.loop ? this.o.loop[1] : this.o.end;
-      return Math.min(limit, seg.beat + (now - seg.t) / this.spb);
+      return Math.min(limit, seg.beat + (now - seg.t) / seg.spb);
     }
 
     stop() {

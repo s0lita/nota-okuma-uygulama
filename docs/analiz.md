@@ -31,6 +31,7 @@ LilyPond 2.25.12 ile okundu (`araclar/log.ily`: her notanın yeri, süresi, port
 - Yazılı gam ve arpej parmaklarına uyum %82 → %85.
 - Yeni kural: basılı tutulan parmak başka tuşa gidemez.
 - Yalnız yayıncıya uyan ayar %59,7'ye çıkıyordu ama başlangıç şarkılarında el yerini daha çok değiştiriyordu; aynı notada aynı parmak kuralları bu yüzden eski sertliğinde bırakıldı.
+- v38: Kolay, Orta ve başlangıç şarkılarında ayrı ayar (`K1`): el yerinde kalsın, tekrar eden ezgide parmak değişmesin. Aynı ezgiye farklı parmak yazma %7,2 → %4,1 (Kolay). Uygulamadaki 73 parçanın basılı parmaklarıyla uyum %76,4 → %77,1.
 - Yayıncılar da birbirinden farklı yazar; %100 beklenmez. Basılı notada parmak varsa uygulama onu kullanır.
 
 ## Ezgi ve ritim (155 kolay-orta parça)

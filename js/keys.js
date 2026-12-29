@@ -35,10 +35,11 @@
         if (W(m)) { html += `<div class="k w${m === 60 ? ' mc' : ''}" data-m="${m}" style="left:${i * u}%;width:${u}%"><b></b><i>${m === 60 ? 'Orta ' : ''}${NO.midiName(m, this.style, 0)}${m % 12 === 0 && this.oct ? '&nbsp;' + NO.Hands.doNo(m) : ''}</i></div>`; i++; }
       }
       i = 0;
-      for (let m = lo; m <= hi; m++) { if (W(m)) i++; else html += `<div class="k b" data-m="${m}" style="left:${(i - 0.31) * u}%;width:${0.62 * u}%"><b></b></div>`; }
-      this.el.innerHTML = html;
+      for (let m = lo; m <= hi; m++) { if (W(m)) i++; else html += `<div class="k b" data-m="${m}" style="left:${(i - 0.31) * u}%;width:${0.62 * u}%"><b></b><i></i></div>`; }
+      this.u = u; this.wi = new Map(wh.map((m, k) => [m, k])); this.zk = {};
+      this.el.innerHTML = html + ['L', 'R'].map((h) => `<div class="ez ${h}" hidden><span>${h === 'R' ? 'Sağ el' : 'Sol el'}</span></div>`).join('');
       this.el.classList.toggle('tight', width / wh.length < 34);
-      for (const k of this.el.children) this.keys.set(+k.dataset.m, k);
+      for (const k of this.el.querySelectorAll('.k')) this.keys.set(+k.dataset.m, k);
       this.drawStrip();
     }
 
@@ -54,16 +55,33 @@
       this.sk = new Map([...this.strip.querySelectorAll('[data-m]')].map((e) => [+e.dataset.m, e]));
     }
 
-    /* map: midi -> {hand:'R'|'L', finger, ok} */
-    mark(map) {
+    /* map: midi -> {hand:'R'|'L', finger, ok, name, kind}
+       kind yok: şimdi basılacak · 'tut': basılı kalacak · 'dur': parmak bu tuşun üstünde bekler
+       zone: {R:[en sol, en sağ], L:…} elin durduğu yer */
+    mark(map, zone) {
       for (const m of new Set([...this.marks.keys(), ...map.keys()])) {
         const a = this.marks.get(m), b = map.get(m);
-        if (a && b && a.hand === b.hand && a.finger === b.finger && a.ok === b.ok) continue;
-        const k = this.keys.get(m), s = this.sk && this.sk.get(m);
-        if (k) { k.classList.toggle('R', !!b && b.hand === 'R'); k.classList.toggle('L', !!b && b.hand === 'L'); k.classList.toggle('ok', !!b && !!b.ok); k.firstChild.textContent = b && b.finger ? b.finger : ''; }
-        if (s) { s.classList.toggle('R', !!b && b.hand === 'R'); s.classList.toggle('L', !!b && b.hand === 'L'); }
+        if (a && b && a.hand === b.hand && a.finger === b.finger && a.ok === b.ok && a.kind === b.kind) continue;
+        const k = this.keys.get(m), s = this.sk && this.sk.get(m), now = b && !b.kind;
+        if (k) {
+          for (const h of ['R', 'L']) { const x = !!b && b.hand === h; k.classList.toggle(h, x && !b.kind); k.classList.toggle('dur', !!b && b.kind === 'dur'); k.classList.toggle('tut', !!b && b.kind === 'tut'); k.classList.toggle('e' + h, x && !!b.kind); }
+          k.classList.toggle('ok', !!b && !!b.ok); k.firstChild.textContent = b && b.finger ? b.finger : '';
+          if (NO.isBlack(m)) k.lastChild.textContent = b && b.kind !== 'dur' ? b.name || NO.midiName(m, this.style, 0) : '';
+        }
+        if (s) { s.classList.toggle('R', !!now && b.hand === 'R'); s.classList.toggle('L', !!now && b.hand === 'L'); }
       }
-      this.marks = map;
+      this.marks = map; this.zone(zone || {});
+    }
+
+    /* elin durduğu yeri tuşların üstünde renkli bir çubukla göster: el kayınca çubuk da kayar */
+    zone(z) {
+      const both = z.R && z.L && z.L[1] >= z.R[0];
+      for (const h of ['L', 'R']) {
+        const e = this.el.querySelector('.ez.' + h), v = z[h], id = v ? v.join() + (both ? '+' : '') : ''; if (!e || this.zk[h] === id) continue;
+        this.zk[h] = id; e.hidden = !v; if (!v) continue;
+        const x = (m, end) => { const w = this.wi.get(m); if (w != null) return (w + (end ? 1 : 0)) * this.u; const q = this.wi.get(m - 1); return q == null ? (end ? 100 : 0) : (q + 1 + (end ? 0.31 : -0.31)) * this.u; };
+        const a = x(v[0], false), b = x(v[1], true); e.style.left = a + '%'; e.style.width = Math.max(0, b - a) + '%'; e.classList.toggle('alt', !!both && h === 'L');
+      }
     }
 
     flash(m, cls) {

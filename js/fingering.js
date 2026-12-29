@@ -12,7 +12,10 @@
     34: [1, 2, 4], 35: [3, 4, 7], 45: [1, 2, 4],
   };
   /* Ağırlıklar, 80 kadar eserde yayıncının yazdığı 8 binden fazla parmak numarasıyla karşılaştırılarak ayarlandı (docs/analiz.md) */
-  const K = { bt1: 1.65, btn: 1.13, bt5: 0.75, f4: 0.18, f5: 0.15, f3: 0.02, cmn: 0.33, cmx: 1.21, cfar: 3.23, cwide: 0.77, m0: 0.28, m1: 0.53, mrest: 0.18, mslow: 1.18, same: 2.6, slidec: 0.66, slide: 3.88, slideb: 0.86, smn: 0.25, smx: 0.35, sfar: 2.77, x0: 1.3, x1: 0.27, x2: 0.71, x4: 0.64, xf2: 0.16, xb: 1.98, xd: 0.41, xx: 7, xfar: 3.62, r0: 1.5, r1: 0.27, r2: 0.57, rcap: 2.5, held: 5.04, w45: -0.04 };
+  const K0 = { bt1: 1.65, btn: 1.13, bt5: 0.75, f4: 0.18, f5: 0.15, f3: 0.02, cmn: 0.33, cmx: 1.21, cfar: 3.23, cwide: 0.77, m0: 0.28, m1: 0.53, mrest: 0.18, mslow: 1.18, same: 2.6, slidec: 0.66, slide: 3.88, slideb: 0.86, smn: 0.25, smx: 0.35, sfar: 2.77, x0: 1.3, x1: 0.27, x2: 0.71, x4: 0.64, xf2: 0.16, xb: 1.98, xd: 0.41, xx: 7, xfar: 3.62, r0: 1.5, r1: 0.27, r2: 0.57, rcap: 2.5, held: 5.04, w45: -0.04 };
+  /* Kolay/Orta ve başlangıç şarkıları: yeni başlayan için el yerinde dursun, güçlü parmaklar (1-2-3) öne geçsin */
+  const K1 = Object.assign({}, K0, { m0: 0.75, m1: 0.62, mrest: 0.35, f4: 0.2, f5: 0.26, slide: 4.6, x0: 4.2, same: 7, r0: 2.2, rcap: 4, near: 1.4, kom: 2 });
+  let K = K0;
   const W = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6];
   const wpos = (m) => Math.floor(m / 12) * 7 + W[m % 12]; // beyaz tuş cinsinden yer
 
@@ -52,7 +55,7 @@
       let k = 0;
       if (a[i].e > b[j].t + 0.06 && x !== 0 && f === g) k = K.held; // basılı tutulan parmak başka tuşa gidemez
       else if (x === 0) k = f === g ? 0 : K.same;
-      else if (f === g) k = a.length + b.length > 2 ? K.slidec : K.slide * (X <= 2 ? 0.8 : 1) + (b[j].black && !a[i].black ? K.slideb : 0); // aynı parmak başka tuşa kayar
+      else if (f === g) k = a.length + b.length > 2 ? K.slidec : K.near && X <= 2 && ioi >= 1.9 ? K.near : K.slide * (X <= 2 ? 0.8 : 1) + (b[j].black && !a[i].black ? K.slideb : 0); // aynı parmak başka tuşa kayar
       else if ((g - f) * x > 0) {
         const lo = Math.min(f, g), hi = Math.max(f, g), [mn, mx, mc] = SPAN[lo * 10 + hi];
         k = X < mn ? Math.min((mn - X) * K.smn, d >= 3 ? 0.4 : 9) : X <= mx ? 0 : X <= mc ? (X - mx) * K.smx : K.sfar; if (lo >= 3 && hi === 5) k += K.w45; // daha uzağı zaten el taşımadır
@@ -77,7 +80,7 @@
     return Math.min(c, K.rcap + (c >= K.held ? K.held : 0));
   }
 
-  function hand(notes, h) {
+  function hand(notes, h, same) {
     const list = notes.filter((n) => n.hand === h).sort((a, b) => a.start - b.start || a.midi - b.midi), gs = [];
     for (const n of list) {
       const g = gs[gs.length - 1];
@@ -93,6 +96,8 @@
       const fix = new Map(g.notes.filter((n) => n.fix).map((n) => [n.midi, n.fix]));
       if (fix.size) { const ok = g.op.filter((o) => g.ms.every((q, i) => !fix.has(q.m) || fix.get(q.m) === o.f[i])); if (ok.length) g.op = ok; }
     }
+    // aynı ezgi yeniden gelince parmaklar da aynı kalsın (ilk hesapta en çok çıkan seçilir)
+    if (same) for (const g of gs) { const w = new Map(g.notes.filter((n) => n.same && !n.fix).map((n) => [n.midi, n])); if (w.size) g.op = g.op.map((o) => { let c = o.c; g.ms.forEach((q, i) => { const n = w.get(q.m); if (!n) return; if (n.kom) c += n.kom !== o.f[i] ? K.kom || 1.2 : 0; else if (n.same !== o.f[i]) c += 1.6; }); return { f: o.f, c, pos: o.pos }; }); }
     // Kolay/Orta: tam sürümdeki parmağa yakın dur, seviye atlayınca el yeri değişmesin
     for (const g of gs) { const pr = new Map(g.notes.filter((n) => n.pref && !n.fix).map((n) => [n.midi, n])); if (pr.size) g.op = g.op.map((o) => { let c = o.c; g.ms.forEach((q, i) => { if (pr.has(q.m) && pr.get(q.m).pref !== o.f[i]) c += pr.get(q.m).prefW; }); return { f: o.f, c, pos: o.pos }; }); }
     // durum = (önceki basışın parmakları, bu basışın parmakları)
@@ -129,9 +134,29 @@
     }
   }
 
-  NO.assignFingers = function (notes) {
-    for (const n of notes) { n.finger = 0; n.cross = null; n.shift = false; }
-    hand(notes, 'R'); hand(notes, 'L');
+  /* Tekrar eden kalıplar: aynı iki komşusuyla gelen aynı nota, parça boyunca hep aynı parmakla */
+  function unify(notes, h) {
+    const l = notes.filter((n) => n.hand === h).sort((a, b) => a.start - b.start || a.midi - b.midi), gs = [];
+    for (const n of l) { const g = gs[gs.length - 1]; if (g && n.start - g[0].start < 0.04) g.push(n); else gs.push([n]); }
+    const id = (g) => (g ? g.map((n) => n.midi).join('+') : ''), cnt = new Map();
+    const key = (i, n) => [id(gs[i - 1]), id(gs[i]), id(gs[i + 1]), n.midi].join('|');
+    gs.forEach((g, i) => g.forEach((n) => { const k = key(i, n), m = cnt.get(k) || new Map(); cnt.set(k, m); m.set(n.finger, (m.get(n.finger) || 0) + 1); }));
+    let mixed = false; l.forEach((n) => { n.kom = 0; });
+    gs.forEach((g, i) => g.forEach((n) => { const m = cnt.get(key(i, n)); n.same = [...m].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; if (m.size > 1) mixed = true; }));
+    // az önce basılan tuşa dönünce de aynı parmak (Do-Mi-Do-Mi: 3-1-3-1)
+    const near = new Map(), chain = [];
+    gs.forEach((g, i) => g.forEach((n) => { const c = near.get(n.midi); if (c && i - c.at <= 4) { c.l.push(n); c.at = i; } else { const q = { at: i, l: [n] }; near.set(n.midi, q); chain.push(q); } }));
+    for (const { l: c } of chain) { const f = new Map(); c.forEach((n) => f.set(n.finger, (f.get(n.finger) || 0) + 1)); if (f.size < 2) continue; mixed = true; const best = [...f].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0]; c.forEach((n) => { n.kom = best; }); }
+    return mixed;
+  }
+
+  /* sade: yeni başlayan için parmaklar (Kolay, Orta ve başlangıç şarkıları) */
+  NO.assignFingers = function (notes, sade) {
+    const clear = (h) => { for (const n of notes) if (!h || n.hand === h) { n.finger = 0; n.cross = null; n.shift = false; } };
+    clear(); K = sade ? K1 : K0;
+    for (const n of notes) n.same = n.kom = 0;
+    for (const h of ['R', 'L']) { hand(notes, h); for (let t = 0; t < 3 && unify(notes, h); t++) { clear(h); hand(notes, h, true); } }
+    K = K0;
     return notes;
   };
 })(window.NO = window.NO || {});

@@ -178,3 +178,23 @@ p{margin:0}
 #kBody .minikb{max-height:none;height:clamp(110px,24vh,200px)!important;width:auto!important;max-width:100%!important}#kBody .hands{overflow:visible}.kfoot .btn.line:only-child{flex:none;margin-left:auto}
 @media(min-width:900px) and (min-height:600px){.kin{gap:18px}.kin h2{font-size:34px}.kin p,.kin ul,.kin ol{font-size:20px}.kin .mut,.kin h3{font-size:18px}.kin .ko{min-height:84px;font-size:21px}.kin .ko small{font-size:16px}.kbig{font-size:56px!important}.kfoot .heardbig{font-size:21px}.kin .btn{min-height:56px;font-size:18px}.kin .mixr{min-height:68px;font-size:19px}}
 #kurs:not([hidden])~#toast{top:64px;bottom:auto}#toast{width:max-content;max-width:min(560px,92vw)}
+
+/* v38: elin yeri, bekleyen parmaklar, tutulan tuşlar */
+.ez{position:absolute;top:0;height:18px;background:var(--R);color:#fff;font-size:12px;font-weight:700;line-height:18px;text-align:center;border-radius:0 0 8px 8px;overflow:hidden;white-space:nowrap;pointer-events:none;z-index:3;transition:left .25s,width .25s}.ez.L{background:var(--L)}.ez.alt{top:18px}.ez[hidden]{display:none}
+.k.dur b,.k.tut b{display:grid;place-items:center;border-radius:50%;width:28px;height:28px;min-height:28px;line-height:1;font-size:16px;font-weight:750;margin-bottom:3px;max-width:96%}
+.k.dur.eR b{border:2px solid var(--R);color:var(--R);background:var(--card)}.k.dur.eL b{border:2px solid var(--L);color:var(--L);background:var(--card)}
+[data-theme=dark] .k.dur.eR b{color:#8fbcff}[data-theme=dark] .k.dur.eL b{color:#ffab78}
+.k.tut.eR{background:color-mix(in srgb,var(--R) 45%,var(--key))}.k.tut.eL{background:color-mix(in srgb,var(--L) 45%,var(--key))}.k.tut b{background:#0004;color:#fff}.k.tut::after{content:'tut';order:-1;font-size:12px;font-weight:700;color:#fff;background:#0007;border-radius:6px;padding:0 5px;margin-bottom:3px}
+.k.R b,.k.L b{font-size:26px;min-height:32px;line-height:32px}.k.b i{font-style:normal;font-size:11px;font-weight:700;color:#fff;line-height:1;padding-bottom:4px;white-space:nowrap}.k.b.dur b,.k.b.tut b{width:22px;height:22px;min-height:22px;font-size:13px}
+.k.R,.k.L{box-shadow:inset 0 0 0 3px #fff9}
+.tight .k.dur b,.tight .k.tut b{width:20px;height:20px;min-height:20px;font-size:12px;border-width:1.5px}.tight .k.R b,.tight .k.L b{font-size:19px;min-height:24px;line-height:24px}.tight .k.b.dur b,.tight .k.b.tut b{width:16px;height:16px;min-height:16px;font-size:10px}.tight .k.b i{font-size:9px}.tight .k.tut::after{font-size:9px;padding:0 2px}
+#now div{display:flex;align-items:baseline;gap:6px;min-width:0}#now small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#now small b{font-size:17px;font-weight:750;opacity:1}
+/* şarkıyı çal */
+.spd button,.spd2 button{min-width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;font-weight:700;padding:0;line-height:1}.spd button:disabled,.spd2 button:disabled{opacity:.35}.spd2{display:flex;align-items:center;gap:8px;color:var(--mut)}.spd2 b{min-width:64px;text-align:center;font-size:22px;color:var(--ink)}
+.calk{display:grid;gap:12px;border:2px solid var(--act)}.calk .btn.big{width:100%}.calk .row{gap:12px 24px}
+.pbar{display:flex;align-items:center;gap:12px;padding:0 10px 6px}.pbar[hidden]{display:none}.pbar .btn{min-height:44px;padding:0 16px;font-size:16px;min-width:112px;white-space:nowrap}.pbar input{flex:1;min-width:60px;height:44px;accent-color:var(--act)}#pOl{font-size:15px;color:var(--mut);white-space:nowrap;min-width:92px;text-align:right}
+.calan .prog{display:block;height:0}
+.item.cp>button:first-child{padding-bottom:58px}.cal1{position:absolute;right:12px;bottom:12px;min-height:40px;border:0;border-radius:12px;background:var(--act);color:var(--actT);font-weight:700;font-size:15px;padding:0 16px}
+@media(max-width:820px){.pbar{flex-wrap:wrap;gap:6px 10px}.pbar input{order:3;flex:1 1 120px;height:44px}#pOl{order:4;min-width:0}.spd span{display:none}}
+@media(max-height:520px){.pbar{flex-wrap:nowrap;padding:0 8px 2px}.pbar input{order:0;flex:1 1 60px;height:36px}#pOl{order:0}.pbar .btn,.pbar .seg button,.spd button{min-height:36px;height:36px}.ez{height:13px;line-height:13px;font-size:10px}.ez.alt{top:13px}#lesson.calan:not(.nokb){grid-template-rows:auto auto minmax(0,1fr) auto auto 80px}.calan .bar{padding:2px 8px}.k.dur b,.k.tut b{width:20px;height:20px;min-height:20px;font-size:12px;margin-bottom:1px}.k.R b,.k.L b{font-size:20px;min-height:22px;line-height:22px}}
+@media(min-height:521px){#now.tek div{display:block}#now.tek small{white-space:normal}}

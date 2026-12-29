@@ -23,7 +23,7 @@
   }
 
   /* Bir elin notalarını pozisyonlara böler. Her pozisyonun ilk notası (el kayınca) n.shift = true olur. */
-  function positionsOf(notes, hand) {
+  function positionsOf(notes, hand, fifths) {
     const hn = notes.filter((n) => n.hand === hand && n.finger).sort((a, b) => a.start - b.start || a.midi - b.midi);
     const out = [];
     let cur = null;
@@ -56,7 +56,7 @@
     };
     let prev = null;
     for (const p of out) {
-      p.keys = fillHand(p.map, hand);
+      p.keys = fillHand(p.map, hand, fifths);
       p.anchor = anchor(p);
       p.moved = prev != null && Math.abs(p.anchor - prev) >= 3;
       if (p.moved) p.first.forEach((n) => { if (!n.cross) n.shift = true; }); // başparmak geçişi ayrı anlatılır
@@ -65,35 +65,42 @@
     return out;
   }
 
-  // beyaz tuşlar üzerinde adım at
-  function whiteStep(m, steps) {
-    const dir = steps > 0 ? 1 : -1;
-    let x = m;
-    for (let s = 0; s < Math.abs(steps); s++) {
-      x += dir;
-      while (NO.isBlack(x)) x += dir;
-    }
+  /* tonun sesleri (Mi majörde Fa♯ gibi): boşta bekleyen parmaklar o tuşların üstünde durur */
+  function scaleOf(fifths) {
+    const w = [0, 2, 4, 5, 7, 9, 11], f = fifths || 0;
+    for (let i = 0; i < Math.min(7, Math.abs(f)); i++) { const k = f > 0 ? [5, 0, 7, 2, 9, 4, 11][i] : [11, 4, 9, 2, 7, 0, 5][i]; w[w.indexOf(k)] = (k + (f > 0 ? 1 : 11)) % 12; }
+    return new Set(w);
+  }
+  function step(m, steps, sc) {
+    const dir = steps > 0 ? 1 : -1; let x = m;
+    for (let s = 0; s < Math.abs(steps); s++) { x += dir; for (let t = 0; t < 3 && !sc.has(((x % 12) + 12) % 12); t++) x += dir; }
     return x;
   }
 
-  /* 5 parmağın hepsine tuş bul: çalınan tuşlar bilinir, diğer parmaklar yandaki beyaz tuşların üstünde durur. */
-  function fillHand(map, hand) {
-    const dir = hand === 'R' ? 1 : -1;
-    const keys = new Map();
+  /* 5 parmağın hepsine tuş bul: çalınan tuşlar bilinir, ötekiler aradaki ya da yandaki tuşların üstünde bekler.
+     Arada boş tuş yoksa (Do'da 1, Re'de 3) o parmak havadadır: gösterilmez. */
+  function fillHand(map, hand, fifths) {
+    const dir = hand === 'R' ? 1 : -1, sc = scaleOf(fifths), keys = new Map();
     for (const [f, m] of map) keys.set(f, { midi: m, plays: true });
-    const known = [...map.keys()];
-    if (!known.length) return keys;
-    for (let f = 1; f <= 5; f++) {
-      if (keys.has(f)) continue;
-      let g = known[0];
-      for (const k of known) if (Math.abs(k - f) < Math.abs(g - f)) g = k;
-      const m = whiteStep(map.get(g), (f - g) * dir);
-      // sıra bozuluyor ya da tuş doluysa bu parmak boşta kalsın
-      let bad = false;
-      for (const [h, k] of keys) if (k.midi === m || (h - f) * (k.midi - m) * dir <= 0) bad = true;
-      if (!bad) keys.set(f, { midi: m, plays: false });
+    const known = [...map.keys()].sort((a, b) => a - b); if (!known.length) return keys;
+    const put = (f, m) => {
+      if (f === 1 && NO.isBlack(m)) m -= dir; // başparmak beyaz tuşta bekler
+      if (m < 21 || m > 108) return;
+      for (const [h, k] of keys) if (k.midi === m || (h - f) * (k.midi - m) * dir <= 0) return;
+      keys.set(f, { midi: m, plays: false });
+    };
+    // iki çalan parmağın arasındakiler: araya eşit dağıt
+    for (let i = 1; i < known.length; i++) {
+      const a = known[i - 1], b = known[i], A = map.get(a), B = map.get(b), mid = [];
+      if (b - a < 2) continue;
+      for (let m = A + dir; (B - m) * dir > 0; m += dir) if (sc.has(((m % 12) + 12) % 12)) mid.push(m);
+      if (mid.length < b - a - 1) for (let m = A + dir; (B - m) * dir > 0; m += dir) if (!mid.includes(m) && !NO.isBlack(m)) mid.push(m);
+      mid.sort((x, y) => (x - y) * dir);
+      const n = b - a - 1; for (let q = 1; q <= n; q++) { const j = mid.length <= n ? q - 1 : Math.round((q * (mid.length + 1)) / (n + 1)) - 1; if (mid[j] != null) put(a + q, mid[j]); }
     }
-    return keys;
+    for (let f = known[0] - 1; f >= 1; f--) put(f, step(map.get(known[0]), (f - known[0]) * dir, sc));
+    const z = known[known.length - 1]; for (let f = z + 1; f <= 5; f++) put(f, step(map.get(z), (f - z) * dir, sc));
+    return new Map([...keys].sort((a, b) => a[0] - b[0]));
   }
 
   /* Do'ların numarası: 88 tuşlu klavyede "Do 4 = soldan 4. Do = Orta Do" */

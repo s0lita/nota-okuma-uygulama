@@ -133,7 +133,7 @@
       }
       this.pedOn = this.ped.some((p) => p.a < this.to - 0.01 && p.b > this.from + 0.01);
       if (this.pedOn) { lay.P = y + 0.2; y += 2.5; }
-      this.g = Math.max(5, Math.min(20, this.h / y, this.w / 42));
+      this.g = Math.max(4.2, Math.min(20, this.h / y, this.w / 42));
       this.off = Math.max(0, (this.h - y * this.g) / 2);
       this.lay = lay;
       // yatay yerleşim: her ölçüde en sık notalara göre genişlik
