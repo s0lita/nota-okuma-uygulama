@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '39';
+  const VERSION = '40';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -266,7 +266,7 @@
   }
 
   const wrap = (s) => ({ s, key: keyOf(s.make()) });
-  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), pedal = NO.PEDAL.map(wrap), beste = wrap(NO.BESTE), beste2 = wrap(NO.BESTE2), besteler = [beste2, beste], eser = NO.ESERLER.map(wrap), tek = NO.TEKNIK.map(wrap), starters = warm.concat(rhythm, pedal, songs, eser, besteler, tek);
+  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), pedal = NO.PEDAL.map(wrap), besteler = [NO.BESTE4, NO.BESTE3, NO.BESTE2, NO.BESTE].map(wrap), eser = NO.ESERLER.map(wrap), tek = NO.TEKNIK.map(wrap), starters = warm.concat(rhythm, pedal, songs, eser, besteler, tek);
   const starter = ({ s, key }, title, desc) => card(title || s.title, desc || s.desc, key, () => openScore(s.make(), { type: 'starter', id: s.id }), null, s.id, s.level && !s.steps && songs.concat(besteler).some((x) => x.s === s) ? () => { openScore(s.make(), { type: 'starter', id: s.id }); playSong(); } : null);
   const okItem = (x) => doneShare(x.key) >= 0.6; // adımların çoğu bitti
 

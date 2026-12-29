@@ -22,6 +22,7 @@
       this.faint = 0;
       this.prof = new Map(); // nota -> tek başına çalınınca harmoniklerinin gücü (bu klavyenin tınısı)
       this.recent = new Map(); // nota -> en son sayıldığı vuruşun zamanı (örnek)
+      this.octOk = new Set(); // yeniden basınca kabul edilen oktavlar
       this.reset();
     }
 
@@ -158,6 +159,20 @@
       }
       for (const m of hits.concat(extra)) { this.count(on, m); cb.onHit(m, { key: exp.key, piano: sp.piano(m), level: on.peak, age: (this.ear.n - on.at) / this.ear.sr }); }
       if (hits.length) on.one = exp.midis.length === 1 && !old ? hits[0] : null;
+      // oktav: üstteki nota alttakinin içinde erir. Tınısı tanınmıyorsa çalanı sonsuza dek bekletme: aynı yere yeniden, net basınca kabul et
+      if (!this.timed && !old && this.strict !== 'strict' && rest.length > extra.length && sure.length && e.age > 0.2 && on.strength > 0.1) {
+        const under = rest.map((m) => sure.find((x) => x < m && (m - x) % 12 === 0)), top = under.every(Boolean) && sp.solve([], 1)[0];
+        if (top && all.has(top.midi) && under.every((x) => sp.piano(x) > CLEAR)) {
+          const id = exp.midis.join();
+          if (!this.oct || this.oct.key !== exp.key) this.oct = { key: exp.key, on: new Set() };
+          this.oct.on.add(on.id);
+          if (this.oct.on.size >= (this.octOk.has(id) ? 2 : 3)) {
+            this.octOk.add(id);
+            for (const m of rest) { this.count(on, m); cb.onHit(m, { key: exp.key, piano: sp.piano(m), level: on.peak, age: (this.ear.n - on.at) / this.ear.sr }); }
+            on.hit = true; return;
+          }
+        }
+      }
       if (hits.length || extra.length) return;
       if (on.hit) { if (on.one != null && !on.known && e.age > 0.22 && !on.fin && on.used.size === 1 && sp.piano(on.one) > CLEAR) { on.known = true; this.study(sp, on.one); } return; }
 
