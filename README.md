@@ -11,7 +11,7 @@ Sen çaldıkça ilerleyen piyano nota uygulaması. Tablette tarayıcıdan çalı
 - **Bugünün planı:** uzun şarkıyı günlük parçalara böler, zorlanılan adımı ertesi gün tekrar ettirir.
 - **Karıştırılan notalar:** hangi notalarda takıldığını hatırlar, "Nota bul" onları daha sık sorar.
 - **Kendini dinle:** çalışın bellekte kaydedilir, aslıyla karşılaştırılır; tabletten çıkmaz.
-- **Özgün beste:** `js/beste.js` içindeki "Sessiz Fırtına" üç seviyede ayrı ayrı yazılmıştır; dinlerken gürlük ve pedal da çalınır.
+- **Özgün besteler:** `js/beste.js` ve `js/beste2.js` içindeki "Sessiz Fırtına" ile "Yok Bir Şey" üç seviyede ayrı ayrı yazılmıştır; dinlerken gürlük ve pedal da çalınır.
 - **Gerçek eserler:** Bach'tan Satie'ye 48 telifsiz parça (`js/eserler.js`), kolaydan zora.
 - **Zorluk:** her şarkının 0-10 zorluğu ölçülür; bitirdiklerine göre sıradaki şarkıyı önerir, çok zor olanı söyler ([nasıl ayarlandı](docs/analiz.md)).
 - **Pedal:** sıfırdan pedal dersi, üç alıştırma ve bütün şarkılarda mor pedal çizgisi (bas / yenile / kaldır). Dosyada pedal yazılıysa o kullanılır, yoksa `js/pedal.js` notalara bakıp bulur.

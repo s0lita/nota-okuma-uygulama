@@ -2,7 +2,7 @@
 (function (NO) {
   'use strict';
 
-  const VERSION = '38';
+  const VERSION = '39';
   const $ = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
   const store = {
@@ -266,8 +266,8 @@
   }
 
   const wrap = (s) => ({ s, key: keyOf(s.make()) });
-  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), pedal = NO.PEDAL.map(wrap), beste = wrap(NO.BESTE), eser = NO.ESERLER.map(wrap), tek = NO.TEKNIK.map(wrap), starters = warm.concat(rhythm, pedal, songs, eser, [beste], tek);
-  const starter = ({ s, key }, title, desc) => card(title || s.title, desc || s.desc, key, () => openScore(s.make(), { type: 'starter', id: s.id }), null, s.id, s.level && !s.steps && songs.concat([beste]).some((x) => x.s === s) ? () => { openScore(s.make(), { type: 'starter', id: s.id }); playSong(); } : null);
+  const songs = NO.SONGS.map(wrap), warm = NO.WARM.map(wrap), rhythm = NO.RHYTHM.map(wrap), pedal = NO.PEDAL.map(wrap), beste = wrap(NO.BESTE), beste2 = wrap(NO.BESTE2), besteler = [beste2, beste], eser = NO.ESERLER.map(wrap), tek = NO.TEKNIK.map(wrap), starters = warm.concat(rhythm, pedal, songs, eser, besteler, tek);
+  const starter = ({ s, key }, title, desc) => card(title || s.title, desc || s.desc, key, () => openScore(s.make(), { type: 'starter', id: s.id }), null, s.id, s.level && !s.steps && songs.concat(besteler).some((x) => x.s === s) ? () => { openScore(s.make(), { type: 'starter', id: s.id }); playSong(); } : null);
   const okItem = (x) => doneShare(x.key) >= 0.6; // adımların çoğu bitti
 
   /* ---------- zorluk: hangi şarkı bana göre? ---------- */
@@ -281,7 +281,7 @@
   function myLevel() {
     const P = prog(); let best = { g: 0, t: '' };
     const look = (key, t, gr) => { const p = P[key]; if (!p || !p._n) return; for (const lv of ['easy', 'medium', 'original']) if (p[lv] && p._n[lv] && Object.values(p[lv]).filter((v) => v > 0).length / p._n[lv] >= 0.6) { const g = gr(lv); if (g > best.g) best = { g, t }; } };
-    for (const x of songs.concat(eser, [beste])) look(x.key, x.s.title, (lv) => gradeOf(x, lv));
+    for (const x of songs.concat(eser, besteler)) look(x.key, x.s.title, (lv) => gradeOf(x, lv));
     for (const it of lib()) if (it.gr) look(clean(it.title) + '|' + it.notes, clean(it.title), (lv) => it.gr[lv] || 0);
     return best;
   }
@@ -332,7 +332,7 @@
       m.innerHTML = `${esc(t)}<span>${l.filter(okItem).length}/${l.length}</span>`; b.className = 'grid'; b.append(...l.map((x) => starter(x)));
       d.open = open.length ? open[g] : g === Math.max(0, at); d.append(m, b); return d;
     }));
-    $('beste').replaceChildren(starter(beste));
+    $('beste').replaceChildren(...besteler.map((x) => starter(x)));
     $('warm').replaceChildren(...warm.map((x) => starter(x)), quizCard());
     $('rhythm').replaceChildren(...rhythm.map((x) => starter(x)));
     $('pedal').replaceChildren(pedalCard(), ...pedal.map((x) => starter(x)));
@@ -401,7 +401,7 @@
     return m;
   }
   function mark(kind) { const m = mixGet(); if (m.ok[kind]) return; m.ok[kind] = 1; store.set('kn2-mix', m); if (mixRows(m).every((r) => m.ok[r.k])) toast('Günün çalışması bitti, eline sağlık!'); }
-  const allSongs = () => songs.concat(eser, [beste]);
+  const allSongs = () => songs.concat(eser, besteler);
   function songNow() {
     const r = store.get('kn2-song', null) || store.get('kn2-last', null), l = r && r.src && r.src.type === 'lib' ? lib().find((x) => x.id === r.src.id) : null;
     if (l) return { t: clean(l.title), go: () => openLib(l) };
@@ -1263,7 +1263,7 @@
     keysShow(ms, blank) { kKeys.lo = null; kKeys.show(ms); kKeys.mark(new Map()); $('kurs').classList.toggle('blank', blank); }, keysMark: (m) => kKeys.mark(m), keysNames: (on) => $('kurs').classList.toggle('blank', !on), flash: (m, c) => kKeys.flash(m, c),
     songOf(id) { const x = songById(id); return x && { id, t: x.s.title, d: (x.s.who ? x.s.who + ' · ' : '') + x.s.desc, share: doneShare(x.key) }; },
     okSong: (id) => { const x = songById(id); return !!x && okItem(x); },
-    song(id) { const x = songById(id); if (x.s.who) openEser(x); else openScore(x.s.make(), { type: 'starter', id }, x === beste ? undefined : (prog()[x.key] || {})._lv || 'easy'); },
+    song(id) { const x = songById(id); if (x.s.who) openEser(x); else openScore(x.s.make(), { type: 'starter', id }, besteler.includes(x) ? undefined : (prog()[x.key] || {})._lv || 'easy'); },
     ask(h, a) { over(); sheet(h, (k) => { unOver(); a(k); }); },
     /* parça kartı → çalınacak adım */
     prep(k) {
